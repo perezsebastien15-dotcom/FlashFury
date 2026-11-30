@@ -6,4 +6,5 @@ dist/
 # Clés de signature : jamais dans le dépôt
 *.jks
 *.keystore
+!android/app/debug.keystore
 keystore.b64

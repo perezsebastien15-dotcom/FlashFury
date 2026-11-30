@@ -28,6 +28,13 @@ PixiJS v8 · TypeScript · Vite · Capacitor · Node (serveur sans dépendance) 
 
 Le serveur lit `PORT`, `DIST`, `DATA_DIR` et `HUB_URL`. Sans `HUB_URL`, on joue en invité.
 
+## APK (téléphone)
+
+Chaque PR et chaque push sur `main` compile un APK debug (`.github/workflows/android.yml`).
+GitHub → onglet **Actions** → dernier run vert → artefact `flashfury-debug-apk` (un zip) → extraire → installer l'APK (autoriser les sources inconnues). Gardé 14 jours.
+Tous les APK debug sont signés avec la même clé de test (`android/app/debug.keystore`, pas un secret) : un nouvel APK s'installe par-dessus l'ancien.
+En local (Android Studio) : `npm run android:run`.
+
 ## Déploiement
 
 Comme NeonRift : image Docker poussée sur le registre du VPS, service `flashfury` dans la stack `jeux` (skill `deploiement-vps`).

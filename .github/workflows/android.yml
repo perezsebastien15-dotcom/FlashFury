@@ -1,0 +1,41 @@
+name: APK debug
+
+# APK debug à chaque push sur main et sur chaque PR ; artefact téléchargeable depuis l'onglet Actions.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run android:sync
+      # bundleRelease (non signé ici) : vérifie que la config release compile à chaque push.
+      - run: ./gradlew assembleDebug bundleRelease
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }} # toujours croissant : Android accepte la mise à jour
+      # Empreinte du certificat : doit rester identique d'un build à l'autre (sinon pas de mise à jour possible).
+      - run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep SHA-256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flashfury-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
