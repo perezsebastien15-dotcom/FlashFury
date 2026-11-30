@@ -1,0 +1,14 @@
+{
+  "encre_pure": { "stat": "might", "values": [0.08, 0.16, 0.24, 0.32, 0.4] },
+  "corde": { "stat": "area", "values": [0.1, 0.2, 0.3, 0.4, 0.5] },
+  "boussole": { "stat": "magnet", "values": [0.2, 0.4, 0.6, 0.8, 1.0] },
+  "coeur": { "stat": "maxHp", "values": [0.2, 0.4, 0.6, 0.8, 1.0] },
+  "fer": { "stat": "crit", "values": [0.1, 0.2, 0.3, 0.4, 0.5] },
+  "venin": { "stat": "effect", "values": [0.1, 0.2, 0.3, 0.4, 0.5] },
+  "bougie": { "stat": "cooldown", "values": [-0.08, -0.16, -0.24, -0.32, -0.4] },
+  "rouge": { "stat": "amount", "values": [0, 1, 1, 1, 2] },
+  "gant": { "stat": "armor", "values": [1, 2, 3, 4, 5] },
+  "sablier": { "stat": "duration", "values": [0.1, 0.2, 0.3, 0.4, 0.5] },
+  "plume": { "stat": "speed", "values": [0.1, 0.2, 0.3, 0.4, 0.5] },
+  "trefle": { "stat": "growth", "values": [0.1, 0.2, 0.3, 0.4, 0.5] }
+}

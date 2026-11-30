@@ -1,10 +1,12 @@
-import { type Application, Container, Graphics, Text } from 'pixi.js';
+import { type Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import GAME from '../data/game.json';
 import type { Game } from '../game/Game';
-import { t } from '../i18n';
+import WEAPONS from '../data/weapons.json';
+import { t, type TextKey } from '../i18n';
 import type { TouchControls } from '../input/TouchControls';
 
 const INK = 0x141414;
+const CELL = 38; // côté d'une case d'inventaire, px écran
 const style = (size: number, fill = INK) => ({ fontFamily: 'Georgia, serif', fontWeight: '700' as const, fontSize: size, fill });
 
 // HUD en px écran : barre d'XP en haut (encre qui remplit la bande), niveau, chrono, kills ; joystick tactile ; debug.
@@ -17,11 +19,27 @@ export class Hud {
   private readonly clock = new Text({ text: '', style: style(40) });
   private readonly kills = new Text({ text: '', style: style(22) });
   private readonly debug = new Text({ text: '', style: style(16, 0x1f4e79) });
+  // Inventaire 6 armes + 6 passifs (spec §11) : cases préallouées, redessinées quand il change.
+  private readonly inv = new Container();
+  private readonly invBox = new Graphics();
+  private readonly icons: Sprite[] = [];
+  private readonly labels: Text[] = [];
+  private invVersion = -1;
 
-  constructor(private readonly app: Application) {
+  constructor(private readonly app: Application, private readonly tex: Record<string, Texture>) {
     this.clock.anchor.set(0.5, 0);
     this.kills.anchor.set(1, 0);
-    this.root.addChild(this.bars, this.level, this.clock, this.kills, this.debug, this.stick);
+    this.inv.addChild(this.invBox);
+    for (let i = 0; i < GAME.levelUp.weaponSlots + GAME.levelUp.passiveSlots; i++) {
+      const icon = new Sprite();
+      icon.anchor.set(0.5);
+      const label = new Text({ text: '', style: style(14) });
+      label.anchor.set(0.5);
+      this.icons.push(icon);
+      this.labels.push(label);
+      this.inv.addChild(icon, label);
+    }
+    this.root.addChild(this.bars, this.level, this.clock, this.kills, this.inv, this.debug, this.stick);
     app.stage.addChild(this.root);
   }
 
@@ -37,10 +55,12 @@ export class Hud {
     this.clock.position.set(w / 2, 20);
     set(this.kills, `☠ ${game.kills}`);
     this.kills.position.set(w - 70, 22); // laisse la place au bouton pause
+    this.inv.position.set(12, 52);
+    if (game.inventoryVersion !== this.invVersion) this.drawInventory(game);
     this.debug.visible = debug !== null;
     if (debug !== null) {
       set(this.debug, debug);
-      this.debug.position.set(12, 52);
+      this.debug.position.set(12, 52 + 2 * CELL + 8);
     }
     // Joystick : socle + pouce, là où le doigt s'est posé (ou à sa place fixe).
     this.stick.clear();
@@ -59,6 +79,33 @@ export class Hud {
     }
     this.stick.circle(ox, oy, r).fill({ color: INK, alpha: 0.08 }).stroke({ color: INK, width: 3, alpha: 0.5 });
     this.stick.circle(ox + dx, oy + dy, r * 0.42).fill({ color: 0xc8102e, alpha: 0.6 }).stroke({ color: INK, width: 3, alpha: 0.7 });
+  }
+
+  // Arme : son sprite et son niveau ; passif : ses initiales (pas encore d'icône) et son niveau.
+  private drawInventory(game: Game) {
+    this.invVersion = game.inventoryVersion;
+    const b = this.invBox;
+    b.clear();
+    const ws = GAME.levelUp.weaponSlots;
+    for (let i = 0; i < this.icons.length; i++) {
+      const passive = i >= ws;
+      const x = (passive ? i - ws : i) * CELL;
+      const y = passive ? CELL : 0;
+      b.rect(x, y, CELL - 3, CELL - 3).fill({ color: 0xf2e6cc, alpha: 0.85 }).stroke({ color: INK, width: 2 });
+      const w = passive ? undefined : game.weapons[i];
+      const p = passive ? game.passives[i - ws] : undefined;
+      const icon = this.icons[i];
+      icon.visible = !!w;
+      if (w) {
+        icon.texture = this.tex[WEAPONS[w.id].sprite] ?? this.tex.needle;
+        icon.scale.set(Math.min(1, (CELL - 10) / Math.max(icon.texture.width, icon.texture.height)));
+        icon.position.set(x + (CELL - 3) / 2, y + (CELL - 3) / 2 - 3);
+      }
+      const label = this.labels[i];
+      const name = p ? t(`p_${p.id}` as TextKey).split(/\s+/).map((m) => m[0]).join('').slice(0, 2).toUpperCase() : '';
+      set(label, w ? String(w.level) : p ? `${name}${p.level}` : '');
+      label.position.set(x + (CELL - 3) / 2, w ? y + CELL - 11 : y + (CELL - 3) / 2);
+    }
   }
 
   set visible(v: boolean) {

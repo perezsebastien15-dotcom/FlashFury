@@ -224,12 +224,12 @@ export class Menu {
 // Carte de level up : nom en banderole, badge NOUVEAU ou NIV. X, description courte (spec §11).
 function card(c: Choice, i: number) {
   const [name, desc, badge] =
-    c.kind === 'weapon'
-      ? [t(`w_${c.id}` as TextKey), t(`w_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
+    c.kind === 'weapon' || c.kind === 'passive'
+      ? [t(`${c.kind[0]}_${c.id}` as TextKey), t(`${c.kind[0]}_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
       : c.kind === 'heal'
         ? [t('c_heal'), t('c_heal_desc').replace('{n}', String(GAME.levelUp.heal)), '']
         : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
-  return `<button type="button" class="card" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span></button>`;
+  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span></button>`;
 }
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;

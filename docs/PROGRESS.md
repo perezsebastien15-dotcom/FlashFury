@@ -1,5 +1,34 @@
 # Avancement — FLASH FURY
 
+## Phase 3 — Contenu armes (2026-11-30) ✅
+
+**Fait**
+- Les 12 armes de la spec §6, 8 niveaux chacune (`data/weapons.json` : stats de base + ce que change chaque niveau ; `game/stats.ts` cumule). Comportements dans `game/weapons.ts` :
+  - Dermographe : rafale dans la direction du mouvement.
+  - Ancre : boomerang qui perce tout.
+  - Hirondelles : tête chercheuse.
+  - Rose épineuse : aura autour du joueur.
+  - Dague et Baiser rouge : vers l'ennemi le plus proche ; le Baiser ralentit.
+  - Serpent : éclair qui saute d'ennemi en ennemi.
+  - Crâne enflammé : orbite.
+  - Chaîne : fouet gauche/droite.
+  - Poupée maudite : marque, puis explosion en chaîne à la mort.
+  - Boulet : grand cercle, gros recul.
+  - Flaque d'encre : zones au sol qui brûlent et ralentissent.
+- Les 12 passifs de la spec §7, 5 niveaux (`data/passives.json`) : dégâts, zone, aimant, PV max (les PV gagnés sont donnés), critique, durée des effets, recharge, projectiles en plus, armure, durée et vitesse des projectiles, XP.
+- Inventaire 6 armes + 6 passifs : le level up mélange les deux familles ; cases dans le HUD sous le niveau (icône + niveau de l'arme, initiales + niveau du passif). Cartes de passif en banderole bleue.
+- Dégâts centralisés (`Game.hit`) : critique, recul qui s'amortit, ralentissement, recharge par couple ennemi × arme pour les armes qui restent en contact.
+- Tests : niveaux cumulés, effet des passifs, Cœur sacré, chacune des armes tue un crâne à portée, explosion en chaîne de la Poupée. 31 tests.
+
+**Perf mesurée** (Chrome sur PC, dev) : 56 fps avec 300 ennemis et 6 armes actives.
+
+**Reste / connu**
+- Équilibrage indicatif (phase 10) ; sprites des armes provisoires, dessinés en code (phase 8).
+- Les passifs n'ont pas encore d'icône : initiales dans le HUD.
+- Pas d'évolutions (phase 6) ni de coffres (phase 4).
+
+**Tester** : `npm run dev`, jouer et monter de niveau. En dev, la console permet `ff.game.choose({ kind: 'weapon', id: 'boulet', level: 1 })` pour essayer une arme précise.
+
 ## Phase 2 — Cœur du run (2026-11-30) ✅
 
 **Fait**
@@ -20,7 +49,6 @@
 **Corrigé en route** : la séparation des ennemis, appliquée au fil de la boucle, décalait toute la foule vers le haut-gauche du joueur (moyenne à 200 unités) ; elle est maintenant calculée puis appliquée d'un coup.
 
 **Reste / connu**
-- Une seule arme : le level up ne propose qu'une carte (les 12 armes + 12 passifs arrivent en phase 3).
 - Apparitions linéaires provisoires (`maps.json` : rythme et plafond qui montent avec le chrono) ; le WaveDirector piloté par JSON est la phase 4. Pas encore de fin à 20:00 (Faucheuse : phase 5).
 - Sprites provisoires dessinés en code (`render/atlas.ts`), pas de flash au coup, pas de chiffres de dégâts : phase 8.
 - Relancer / Bannir / Passer : quantités débloquées en méta (phase 7).

@@ -13,10 +13,54 @@
   "pickupRadius": 18,
   "cameraSmooth": 10,
   "gems": [
-    { "min": 25, "sprite": "gem_red" },
-    { "min": 5, "sprite": "gem_blue" },
-    { "min": 0, "sprite": "gem_black" }
+    {
+      "min": 25,
+      "sprite": "gem_red"
+    },
+    {
+      "min": 5,
+      "sprite": "gem_blue"
+    },
+    {
+      "min": 0,
+      "sprite": "gem_black"
+    }
   ],
-  "joystick": { "radius": 64, "dead": 0.1, "full": 0.6, "fixedX": 130, "fixedFromBottom": 130 },
-  "levelUp": { "choices": 3, "weaponSlots": 6, "heal": 30, "gold": 25 }
+  "joystick": {
+    "radius": 64,
+    "dead": 0.1,
+    "full": 0.6,
+    "fixedX": 130,
+    "fixedFromBottom": 130
+  },
+  "levelUp": {
+    "choices": 3,
+    "weaponSlots": 6,
+    "heal": 30,
+    "gold": 25,
+    "passiveSlots": 6
+  },
+  "slowFactor": 0.5,
+  "knockDecay": 8,
+  "critMul": 2,
+  "weaponDefaults": {
+    "damage": 0,
+    "cooldown": 1,
+    "amount": 1,
+    "burst": 0.1,
+    "speed": 0,
+    "life": 1,
+    "radius": 8,
+    "pierce": 0,
+    "knock": 0,
+    "slow": 0,
+    "hitCd": 0,
+    "spread": 0,
+    "orbit": 0,
+    "turn": 0,
+    "range": 400,
+    "reach": 140,
+    "jumps": 0,
+    "height": 30
+  }
 }
