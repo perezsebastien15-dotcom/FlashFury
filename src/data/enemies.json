@@ -1,0 +1,3 @@
+{
+  "skull": { "hp": 10, "speed": 55, "damage": 6, "xp": 1, "radius": 14, "sprite": "skull" }
+}

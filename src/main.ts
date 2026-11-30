@@ -1,12 +1,15 @@
-import { Application, Graphics, Text } from 'pixi.js';
-import { t } from './i18n';
+import { Application } from 'pixi.js';
+import GAME from './data/game.json';
+import { Game, type Input, STEP } from './game/Game';
+import type { Choice } from './game/levelup';
 import { ACT_BACK, ACT_DOWN, ACT_FULL, ACT_LEFT, ACT_OK, ACT_PAUSE, ACT_RIGHT, ACT_UP, Pad } from './input/Gamepad';
+import { TouchControls } from './input/TouchControls';
+import { Hud } from './render/Hud';
+import { Scene } from './render/Scene';
 import { QUALITY, settings } from './settings';
 import { connectHub } from './storage/hub';
 import { loadSave, writeSave } from './storage/save';
 import { Menu, toggleFullscreen } from './ui/Menu';
-
-const STEP = 1 / 60; // pas fixe de la logique : même vitesse de jeu à 30, 60 ou 120 Hz
 
 const app = new Application();
 await app.init({ preference: 'webgl', resizeTo: window, background: '#f2e6cc', antialias: true, resolution: 1, autoDensity: true });
@@ -15,30 +18,21 @@ document.body.appendChild(app.canvas);
 await loadSave(); // applique les réglages sauvegardés sur l'appareil
 await connectHub(); // VPS : connexion obligatoire, réglages du compte
 
-// Papier de flash : pointillés d'encre. shortcut: un dessin simple en attendant l'atlas (phase 8).
-const paper = new Graphics();
-app.stage.addChild(paper);
-const drawPaper = () => {
-  paper.clear();
-  for (let y = 0; y < app.screen.height; y += 28) for (let x = (y / 28) % 2 ? 14 : 0; x < app.screen.width; x += 28) paper.circle(x, y, 1.6);
-  paper.fill({ color: 0x141414, alpha: 0.12 });
-};
-app.renderer.on('resize', drawPaper);
-drawPaper();
-
-// Chrono du run : compté en pas de jeu, jamais en temps réel (il s'arrête avec la pause et l'arrière-plan).
-const clock = new Text({ text: '', style: { fontFamily: 'Georgia, serif', fontWeight: '700', fontSize: 48, fill: 0x141414 } });
-clock.anchor.set(0.5, 0);
-app.stage.addChild(clock);
-const note = new Text({ text: t('runSoon'), style: { fontFamily: 'Georgia, serif', fontWeight: '700', fontSize: 22, fill: 0xc8102e } });
-note.anchor.set(0.5);
-app.stage.addChild(note);
-
-type State = 'menu' | 'playing' | 'paused';
-let state: State = 'menu';
-let runSteps = 0;
+// Mode stress (spec §12, CLAUDE.md) : ?stress=500 maintient 500 ennemis, joueur invulnérable, compteurs affichés.
+const STRESS = Math.min(GAME.enemyMax, Math.max(0, Number(new URLSearchParams(location.search).get('stress')) || 0));
 
 const pad = new Pad();
+const controls = new TouchControls(app.canvas, pad);
+const scene = new Scene(app);
+const hud = new Hud(app);
+const input: Input = { moveX: 0, moveY: 0 };
+let game = new Game();
+let choices: Choice[] = [];
+
+// menu : écrans titre / réglages / aide. levelup et over : le run est figé, un écran attend le joueur.
+type State = 'menu' | 'playing' | 'paused' | 'levelup' | 'over';
+let state: State = 'menu';
+
 const menu = new Menu(
   {
     play: startRun,
@@ -47,13 +41,23 @@ const menu = new Menu(
     restart: startRun,
     quit: toTitle,
     settingsChanged: writeSave,
+    choose,
   },
   pad,
 );
+showRun(false);
 menu.show('title');
 
+function showRun(v: boolean) {
+  scene.world.visible = hud.visible = v;
+}
+
 function startRun() {
-  runSteps = 0;
+  game = new Game();
+  game.stress = STRESS;
+  scene.snap(game);
+  controls.reset();
+  showRun(true);
   state = 'playing';
   menu.hide();
   menu.inGame = true;
@@ -67,23 +71,46 @@ function pause() {
 }
 
 function resume() {
-  if (state !== 'paused') return;
+  if (state !== 'paused' && state !== 'levelup') return;
   state = 'playing';
+  controls.reset(); // un doigt posé pour choisir ne doit pas devenir un joystick
   menu.hide();
   menu.inGame = true;
 }
 
 function toTitle() {
   state = 'menu';
+  showRun(false);
   menu.inGame = false;
   menu.show('title');
 }
 
-// Retour (B de la manette, Échap) : pause en jeu, reprise en pause, retour au titre ailleurs.
+// Level up : le run attend ; plusieurs niveaux d'un coup = plusieurs écrans à la suite.
+function levelUp() {
+  state = 'levelup';
+  menu.inGame = false;
+  choices = game.choices();
+  menu.show('levelup', { choices });
+}
+
+function choose(i: number) {
+  if (state !== 'levelup' || !choices[i]) return;
+  game.choose(choices[i]);
+  if (game.pendingLevels) levelUp();
+  else resume();
+}
+
+function gameOver() {
+  state = 'over';
+  menu.inGame = false;
+  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills } });
+}
+
+// Retour (B de la manette, Échap) : pause en jeu, reprise en pause, retour au titre ailleurs. Rien pendant un level up.
 function back() {
   if (state === 'playing') pause();
   else if (state === 'paused') resume();
-  else if (menu.screen !== 'title') toTitle();
+  else if (state === 'over' || (state === 'menu' && menu.screen !== 'title')) toTitle();
 }
 
 window.addEventListener('keydown', (e) => {
@@ -96,14 +123,15 @@ window.addEventListener('gamepaddisconnected', pause);
 
 let acc = 0;
 app.ticker.add((tk) => {
-  acc += Math.min(tk.deltaMS / 1000, 0.25); // borne : pas de rafale de rattrapage après un gel
+  const dt = Math.min(tk.deltaMS / 1000, 0.25); // borne : pas de rafale de rattrapage après un gel
+  acc += dt;
   const res = Math.min(window.devicePixelRatio || 1, QUALITY[settings.quality].resolution);
   if (app.renderer.resolution !== res) app.renderer.resize(app.screen.width, app.screen.height, res);
 
-  // Manette : Start = pause / reprise ; dans les menus, croix ou stick + A pour valider, B pour revenir, LB/RB onglets.
+  // Manette : Start = pause / reprise ; hors jeu, croix ou stick + A pour valider, B pour revenir, LB/RB onglets.
   pad.poll();
   if (pad.hit(ACT_FULL)) toggleFullscreen();
-  if (pad.hit(ACT_PAUSE)) state === 'playing' ? pause() : resume();
+  if (pad.hit(ACT_PAUSE) && (state === 'playing' || state === 'paused')) state === 'playing' ? pause() : resume();
   else if (state !== 'playing' && pad.shoulder) menu.tab(pad.shoulder);
   else if (state !== 'playing' && pad.pressed) {
     if (pad.hit(ACT_BACK)) back();
@@ -111,19 +139,23 @@ app.ticker.add((tk) => {
   }
   document.body.classList.toggle('pad', pad.active); // cadre de sélection des menus
 
-  while (acc >= STEP) {
+  // Zone visible en unités monde : hauteur fixe (game.json), largeur selon l'écran.
+  scene.scale = app.screen.height / GAME.viewHeight;
+  game.setView(app.screen.width / scene.scale, GAME.viewHeight);
+
+  while (acc >= STEP && state === 'playing') {
     acc -= STEP;
-    if (state === 'playing') runSteps++;
+    controls.read(input);
+    game.update(input);
+    if (game.over) gameOver();
+    else if (game.pendingLevels) levelUp();
   }
   if (state !== 'playing') acc = 0;
 
-  const inRun = state !== 'menu';
-  clock.visible = note.visible = inRun;
-  if (inRun) {
-    const s = Math.floor(runSteps * STEP);
-    clock.text = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    clock.position.set(app.screen.width / 2, 16);
-    note.position.set(app.screen.width / 2, app.screen.height / 2);
+  if (state !== 'menu') {
+    scene.render(game, state === 'playing' ? acc / STEP : 1, state === 'playing' ? dt : 0);
+    const debug = settings.showFps || STRESS ? `${Math.round(tk.FPS)} fps · ennemis ${game.enemies.count} · tirs ${game.projectiles.count} · gouttes ${game.gems.count}` : null;
+    hud.render(game, controls, debug);
   }
 });
 
@@ -131,9 +163,13 @@ app.ticker.add((tk) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     pause();
+    controls.reset();
     app.ticker.stop();
   } else {
     acc = 0;
     app.ticker.start();
   }
 });
+
+// Debug (dev seulement, retiré du build) : accès au run depuis la console.
+if (import.meta.env.DEV) Object.assign(window, { ff: { get game() { return game; }, startRun } });

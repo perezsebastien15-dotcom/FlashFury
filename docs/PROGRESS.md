@@ -1,5 +1,34 @@
 # Avancement — FLASH FURY
 
+## Phase 2 — Cœur du run (2026-11-30) ✅
+
+**Fait**
+- Logique du run pure, sans Pixi (`src/game/Game.ts`), pas fixe 60 Hz, rendu interpolé : même vitesse à 30, 60 ou 120 Hz.
+- Joueur (Tatoueur), carte infinie (papier en mosaïque), caméra lissée.
+- Entrées en un seul point (`input/TouchControls.ts`) : joystick flottant ou fixe (Réglages), ZQSD / WASD / flèches, stick ou croix de la manette.
+- 1 ennemi (Crâne volant) : apparition sur un anneau hors écran, poursuite, séparation légère via la grille, repositionnement devant le joueur au-delà de 1,5 écran, dégâts de contact + 0,5 s d'invulnérabilité.
+- 1 arme (Dermographe, 8 niveaux) : rafale d'aiguilles dans la direction du mouvement, perforation aux niveaux hauts.
+- Gouttes d'encre (noire / bleue / rouge selon la valeur), aimant, fusion dans la plus lointaine au-delà de 400.
+- XP + level up : courbe de la spec, écran de cartes (gros boutons, 1/2/3, manette), Soin / Pièces d'or quand tout est au max.
+- Fin de run quand les PV tombent à 0 (temps, niveau, kills ; Rejouer / Titre).
+- Pools en Float32Array (`game/entities/Pool.ts`) + grille spatiale centrée sur le joueur ; un seul atlas dessiné au démarrage ; ennemis, tirs et gouttes affichés par `ParticleContainer` (un appel de dessin par couche).
+- Toutes les valeurs dans `src/data/` (game, characters, enemies, weapons, maps, xp), tous les textes dans `i18n/fr.json`.
+- Tests : courbe d'XP, tirage du level up, grille, kill + ramassage, gel au level up, contact + invulnérabilité, foule centrée sur le joueur.
+
+**Perf mesurée** (`?stress=500`, Chrome sur PC, build de dev) : 55-58 fps avec 500 ennemis serrés autour du joueur. **Pas encore mesuré sur Android** : à faire sur ton téléphone avant la phase 3 (ouvrir `http://<ip du PC>:5173/?stress=500` après `npm run dev`).
+
+**Corrigé en route** : la séparation des ennemis, appliquée au fil de la boucle, décalait toute la foule vers le haut-gauche du joueur (moyenne à 200 unités) ; elle est maintenant calculée puis appliquée d'un coup.
+
+**Reste / connu**
+- Une seule arme : le level up ne propose qu'une carte (les 12 armes + 12 passifs arrivent en phase 3).
+- Apparitions linéaires provisoires (`maps.json` : rythme et plafond qui montent avec le chrono) ; le WaveDirector piloté par JSON est la phase 4. Pas encore de fin à 20:00 (Faucheuse : phase 5).
+- Sprites provisoires dessinés en code (`render/atlas.ts`), pas de flash au coup, pas de chiffres de dégâts : phase 8.
+- Relancer / Bannir / Passer : quantités débloquées en méta (phase 7).
+
+**Tester**
+- `npm run dev` → Jouer ; bouger au clavier, au doigt (joystick) ou à la manette ; level up au clavier (1), au doigt ou à la manette (A).
+- `?stress=500` dans l'URL : 500 crânes, joueur invulnérable, compteurs fps / entités en haut à gauche (aussi avec « Compteur FPS » dans les Réglages).
+
 ## Phase 1 — Socle (2026-11-30) ✅
 
 Architecture alignée sur NeonRift (spec v1.3) : PixiJS au lieu de Phaser, hub des jeux au lieu d'Authelia + PocketBase.

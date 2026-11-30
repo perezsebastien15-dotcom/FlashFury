@@ -1,12 +1,20 @@
 import { Capacitor } from '@capacitor/core';
 import { codeLabel, type Pad } from '../input/Gamepad';
+import GAME from '../data/game.json';
+import type { Choice } from '../game/levelup';
 import { t, type TextKey } from '../i18n';
 import { clonePad, DEFAULT_PAD, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings, settings } from '../settings';
 import { account } from '../storage/hub';
 import { nearest } from './spatial';
 import './ui.css';
 
-export type Screen = 'title' | 'help' | 'settings' | 'pause';
+export type Screen = 'title' | 'help' | 'settings' | 'pause' | 'levelup' | 'over';
+
+export interface RunSummary {
+  time: number; // s
+  level: number;
+  kills: number;
+}
 
 export interface MenuActions {
   play(): void;
@@ -15,6 +23,7 @@ export interface MenuActions {
   restart(): void;
   quit(): void; // retour au titre
   settingsChanged(): void;
+  choose(i: number): void; // level up : carte choisie
 }
 
 // Edge sur Xbox démarre en mode « navigation » (la manette pilote un curseur) : on rappelle comment passer en mode jeu.
@@ -49,6 +58,7 @@ export class Menu {
       else if (action === 'quit') actions.quit();
       else if (action === 'fullscreen') toggleFullscreen();
       else if (action === 'tab') this.openTab(Number(target.dataset.tab));
+      else if (action === 'choose') actions.choose(Number(target.dataset.i));
       else if (action === 'bind') this.bind(target);
       else if (action === 'padreset') {
         settings.pad = clonePad(DEFAULT_PAD);
@@ -63,6 +73,11 @@ export class Menu {
     };
     window.addEventListener('gamepadconnected', padChanged);
     window.addEventListener('gamepaddisconnected', padChanged);
+    // Level up au clavier : 1 / 2 / 3 (spec §3).
+    window.addEventListener('keydown', (e) => {
+      const i = Number(e.key) - 1;
+      if (this.screen === 'levelup' && i >= 0 && i < this.root.querySelectorAll('.card').length) actions.choose(i);
+    });
   }
 
   // Navigation à la manette : la croix va au contrôle voisin dans cette direction (sinon au suivant / précédent
@@ -123,7 +138,7 @@ export class Menu {
     this.root.innerHTML = '';
   }
 
-  show(screen: Screen) {
+  show(screen: Screen, data?: { choices?: Choice[]; summary?: RunSummary }) {
     this.screen = screen;
     let html = '';
     switch (screen) {
@@ -141,6 +156,16 @@ export class Menu {
       case 'pause':
         html = `<h2 class="banner">${t('pause')}</h2><div class="buttons">${btn('resume', t('resume'))}${btn('restart', t('restart'))}${btn('quit', t('quit'))}${FULLSCREEN}</div>`;
         break;
+      case 'levelup':
+        html = `<h2 class="banner">${t('levelUp')}</h2><div class="cards">${data!.choices!.map((c, i) => card(c, i)).join('')}</div><div class="muted">${data!.choices!.map((_, i) => i + 1).join(' · ')}</div>`;
+        break;
+      case 'over': {
+        const r = data!.summary!;
+        html = `<h2 class="banner">${t('over')}</h2>
+          <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr></table>
+          <div class="buttons">${btn('restart', t('replay'))}${btn('quit', t('toTitle'))}</div>`;
+        break;
+      }
       case 'settings':
         html = `<h2 class="banner">${t('settings')}</h2>${tabbed([t('tabControls'), t('tabAudio'), t('tabGraphics'), ...(hasPad() ? [t('tabPad')] : [])], [
           `${check('haptics', t('haptics'))}
@@ -159,9 +184,9 @@ export class Menu {
         ].map((p) => `<div class="settings">${p}</div>`), this.tabs.settings)}<div class="buttons">${btn('title', t('back'))}</div>`;
         break;
     }
-    this.root.className = `open${screen === 'pause' ? ' dim' : ''}`;
+    this.root.className = `open${screen === 'pause' || screen === 'levelup' || screen === 'over' ? ' dim' : ''}`;
     this.root.innerHTML = `<div class="panel${screen === 'settings' ? ' scroll' : ''}">${html}</div>`;
-    this.select(this.root.querySelector<HTMLElement>('.pane.on :is(button, input)') ?? this.root.querySelector<HTMLElement>('.buttons button'));
+    this.select(this.root.querySelector<HTMLElement>('.pane.on :is(button, input), button.card') ?? this.root.querySelector<HTMLElement>('.buttons button'));
   }
 
   // Affectation : le bouton affiche l'attente, la manette capte le prochain appui (ou axe), puis on sauvegarde.
@@ -195,6 +220,19 @@ export class Menu {
     this.actions.settingsChanged();
   }
 }
+
+// Carte de level up : nom en banderole, badge NOUVEAU ou NIV. X, description courte (spec §11).
+function card(c: Choice, i: number) {
+  const [name, desc, badge] =
+    c.kind === 'weapon'
+      ? [t(`w_${c.id}` as TextKey), t(`w_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
+      : c.kind === 'heal'
+        ? [t('c_heal'), t('c_heal_desc').replace('{n}', String(GAME.levelUp.heal)), '']
+        : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
+  return `<button type="button" class="card" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span></button>`;
+}
+
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 
 const QUALITY_KEY: Record<string, TextKey> = { low: 'qualityLow', medium: 'qualityMedium', high: 'qualityHigh' };
 

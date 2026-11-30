@@ -1,0 +1,22 @@
+{
+  "viewHeight": 720,
+  "enemyMax": 1200,
+  "projectileMax": 800,
+  "gemMax": 400,
+  "cellSize": 64,
+  "gridScreens": 3,
+  "spawnMargin": 80,
+  "relocateScreens": 1.5,
+  "separation": 0.35,
+  "iframes": 0.5,
+  "magnetSpeed": 520,
+  "pickupRadius": 18,
+  "cameraSmooth": 10,
+  "gems": [
+    { "min": 25, "sprite": "gem_red" },
+    { "min": 5, "sprite": "gem_blue" },
+    { "min": 0, "sprite": "gem_black" }
+  ],
+  "joystick": { "radius": 64, "dead": 0.1, "full": 0.6, "fixedX": 130, "fixedFromBottom": 130 },
+  "levelUp": { "choices": 3, "weaponSlots": 6, "heal": 30, "gold": 25 }
+}

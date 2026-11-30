@@ -1,0 +1,95 @@
+{
+  "dermographe": {
+    "sprite": "needle",
+    "levels": [
+      {
+        "damage": 8,
+        "cooldown": 1.0,
+        "count": 2,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 0,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 8,
+        "cooldown": 1.0,
+        "count": 3,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 0,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 11,
+        "cooldown": 1.0,
+        "count": 3,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 0,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 11,
+        "cooldown": 0.8,
+        "count": 3,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 0,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 11,
+        "cooldown": 0.8,
+        "count": 4,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 0,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 11,
+        "cooldown": 0.8,
+        "count": 4,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 1,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 15,
+        "cooldown": 0.8,
+        "count": 4,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 1,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      },
+      {
+        "damage": 15,
+        "cooldown": 0.6,
+        "count": 5,
+        "burst": 0.07,
+        "speed": 420,
+        "pierce": 1,
+        "life": 0.9,
+        "spread": 0.06,
+        "radius": 6
+      }
+    ]
+  }
+}

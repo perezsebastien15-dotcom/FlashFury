@@ -1,0 +1,8 @@
+{
+  "base": 5,
+  "steps": [
+    { "until": 20, "add": 10 },
+    { "until": 40, "add": 13 },
+    { "until": 9999, "add": 16 }
+  ]
+}

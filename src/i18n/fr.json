@@ -48,5 +48,20 @@
   "helpPad": "Stick gauche ou croix : bouger · A : valider · B : retour · Start : pause · X : relancer · Y : bannir · LB / RB : onglets",
   "helpKeys": "ZQSD, WASD ou flèches : bouger · Échap : pause · 1 / 2 / 3 : choix d’upgrade",
   "helpTouch": "Pouce sur l’écran : joystick flottant",
-  "runSoon": "LE RUN ARRIVE EN PHASE 2"
+  "hudLevel": "NIV.",
+  "levelUp": "LEVEL UP",
+  "badgeNew": "NOUVEAU",
+  "badgeLevel": "NIV.",
+  "w_dermographe": "Dermographe",
+  "w_dermographe_desc": "Rafale d’aiguilles dans la direction du mouvement.",
+  "c_heal": "Soin",
+  "c_heal_desc": "Rend {n} PV.",
+  "c_gold": "Pièces d’or",
+  "c_gold_desc": "+{n} doublons.",
+  "over": "FIN DU RUN",
+  "overTime": "Temps",
+  "overLevel": "Niveau",
+  "overKills": "Ennemis tués",
+  "replay": "Rejouer",
+  "toTitle": "Titre"
 }
