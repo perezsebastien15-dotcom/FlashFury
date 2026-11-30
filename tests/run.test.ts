@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENEMY_IDS, Game, STEP } from '../src/game/Game';
 import { drawChoices } from '../src/game/levelup';
 import { effective, playerStats, WEAPON_IDS, WEAPON_LEVELS, weaponKind } from '../src/game/stats';
+import { statRows, upgradeLines } from '../src/ui/describe';
 import { SpatialHash } from '../src/game/systems/SpatialHash';
 import { xpRequired } from '../src/game/xp';
 
@@ -163,5 +164,23 @@ describe('run', () => {
       sy += e.y[i];
     }
     expect(Math.hypot(sx, sy) / g.enemies.count).toBeLessThan(25);
+  });
+});
+
+describe('textes du level up (tirés des données)', () => {
+  it('arme montée : chaque stat qui change, signée', () => {
+    expect(upgradeLines({ kind: 'weapon', id: 'dermographe', level: 4 }, [])).toEqual(['Recharge −0,2 s']);
+    expect(upgradeLines({ kind: 'weapon', id: 'dermographe', level: 8 }, [])).toEqual(['Projectiles +1', 'Recharge −0,2 s']);
+    expect(upgradeLines({ kind: 'weapon', id: 'ancre', level: 1 }, [])).toEqual([]);
+  });
+  it('passif : bonus avant → après', () => {
+    expect(upgradeLines({ kind: 'passive', id: 'encre_pure', level: 2 }, [{ id: 'encre_pure', level: 1 }])).toEqual(['Dégâts +8 % → +16 %']);
+    expect(upgradeLines({ kind: 'passive', id: 'bougie', level: 1 }, [])).toEqual(['Recharge 0 % → −8 %']);
+  });
+  it('panneau : PV et aimant en valeur, bonus en écart', () => {
+    const rows = statRows(playerStats([{ id: 'gant', level: 2 }]), { maxHp: 100, magnet: 70 });
+    expect(rows[0]).toEqual(['PV max', '100']);
+    expect(rows).toContainEqual(['Armure', '+2']);
+    expect(rows).toContainEqual(['Dégâts', '0 %']);
   });
 });

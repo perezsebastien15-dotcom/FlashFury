@@ -17,8 +17,9 @@
   - Flaque d'encre : zones au sol qui brûlent et ralentissent.
 - Les 12 passifs de la spec §7, 5 niveaux (`data/passives.json`) : dégâts, zone, aimant, PV max (les PV gagnés sont donnés), critique, durée des effets, recharge, projectiles en plus, armure, durée et vitesse des projectiles, XP.
 - Inventaire 6 armes + 6 passifs : le level up mélange les deux familles ; cases dans le HUD sous le niveau (icône + niveau de l'arme, initiales + niveau du passif). Cartes de passif en banderole bleue.
+- Level up plus lisible : panneau « Tes stats » à gauche des cartes (masqué sous 720 px de large), et chaque carte dit exactement ce que change le niveau (« Recharge −0,2 s », « Dégâts +8 % → +16 % »), texte tiré des données (`ui/describe.ts`).
 - Dégâts centralisés (`Game.hit`) : critique, recul qui s'amortit, ralentissement, recharge par couple ennemi × arme pour les armes qui restent en contact.
-- Tests : niveaux cumulés, effet des passifs, Cœur sacré, chacune des armes tue un crâne à portée, explosion en chaîne de la Poupée. 31 tests.
+- Tests : niveaux cumulés, effet des passifs, Cœur sacré, chacune des armes tue un crâne à portée, explosion en chaîne de la Poupée, textes du level up. 34 tests.
 
 **Perf mesurée** (Chrome sur PC, dev) : 56 fps avec 300 ennemis et 6 armes actives.
 

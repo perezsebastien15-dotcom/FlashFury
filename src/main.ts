@@ -90,7 +90,7 @@ function levelUp() {
   state = 'levelup';
   menu.inGame = false;
   choices = game.choices();
-  menu.show('levelup', { choices });
+  menu.show('levelup', { levelUp: { choices, stats: game.stats, player: game.player, owned: [...game.weapons, ...game.passives] } });
 }
 
 function choose(i: number) {

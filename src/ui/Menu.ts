@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core';
 import { codeLabel, type Pad } from '../input/Gamepad';
 import GAME from '../data/game.json';
 import type { Choice } from '../game/levelup';
+import type { PlayerStats } from '../game/stats';
+import { statRows, upgradeLines } from './describe';
 import { t, type TextKey } from '../i18n';
 import { clonePad, DEFAULT_PAD, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings, settings } from '../settings';
 import { account } from '../storage/hub';
@@ -14,6 +16,14 @@ export interface RunSummary {
   time: number; // s
   level: number;
   kills: number;
+}
+
+// Ce que l'écran de level up montre : les choix, et l'état du joueur pour le panneau et les cartes.
+export interface LevelUpData {
+  choices: Choice[];
+  stats: PlayerStats;
+  player: { maxHp: number; magnet: number };
+  owned: { id: string; level: number }[]; // armes et passifs possédés
 }
 
 export interface MenuActions {
@@ -138,7 +148,7 @@ export class Menu {
     this.root.innerHTML = '';
   }
 
-  show(screen: Screen, data?: { choices?: Choice[]; summary?: RunSummary }) {
+  show(screen: Screen, data?: { levelUp?: LevelUpData; summary?: RunSummary }) {
     this.screen = screen;
     let html = '';
     switch (screen) {
@@ -156,9 +166,15 @@ export class Menu {
       case 'pause':
         html = `<h2 class="banner">${t('pause')}</h2><div class="buttons">${btn('resume', t('resume'))}${btn('restart', t('restart'))}${btn('quit', t('quit'))}${FULLSCREEN}</div>`;
         break;
-      case 'levelup':
-        html = `<h2 class="banner">${t('levelUp')}</h2><div class="cards">${data!.choices!.map((c, i) => card(c, i)).join('')}</div><div class="muted">${data!.choices!.map((_, i) => i + 1).join(' · ')}</div>`;
+      case 'levelup': {
+        const l = data!.levelUp!;
+        const rows = statRows(l.stats, l.player).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+        html = `<h2 class="banner">${t('levelUp')}</h2>
+          <div class="levelup"><table class="stats"><caption>${t('statsTitle')}</caption>${rows}</table>
+          <div class="cards">${l.choices.map((c, i) => card(c, i, l.owned)).join('')}</div></div>
+          <div class="muted">${l.choices.map((_, i) => i + 1).join(' · ')}</div>`;
         break;
+      }
       case 'over': {
         const r = data!.summary!;
         html = `<h2 class="banner">${t('over')}</h2>
@@ -222,14 +238,16 @@ export class Menu {
 }
 
 // Carte de level up : nom en banderole, badge NOUVEAU ou NIV. X, description courte (spec §11).
-function card(c: Choice, i: number) {
+function card(c: Choice, i: number, owned: LevelUpData['owned']) {
   const [name, desc, badge] =
     c.kind === 'weapon' || c.kind === 'passive'
       ? [t(`${c.kind[0]}_${c.id}` as TextKey), t(`${c.kind[0]}_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
       : c.kind === 'heal'
         ? [t('c_heal'), t('c_heal_desc').replace('{n}', String(GAME.levelUp.heal)), '']
         : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
-  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span></button>`;
+  const lines = upgradeLines(c, owned);
+  const detail = lines.length ? `<span class="card-up">${lines.join('<br>')}</span>` : '';
+  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span>${detail}</button>`;
 }
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
