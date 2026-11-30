@@ -30,7 +30,7 @@ let game = new Game();
 let choices: Choice[] = [];
 
 // menu : écrans titre / réglages / aide. levelup et over : le run est figé, un écran attend le joueur.
-type State = 'menu' | 'playing' | 'paused' | 'levelup' | 'over';
+type State = 'menu' | 'playing' | 'paused' | 'levelup' | 'chest' | 'over';
 let state: State = 'menu';
 
 const menu = new Menu(
@@ -42,6 +42,7 @@ const menu = new Menu(
     quit: toTitle,
     settingsChanged: writeSave,
     choose,
+    chestDone,
   },
   pad,
 );
@@ -71,7 +72,7 @@ function pause() {
 }
 
 function resume() {
-  if (state !== 'paused' && state !== 'levelup') return;
+  if (state !== 'paused' && state !== 'levelup' && state !== 'chest') return;
   state = 'playing';
   controls.reset(); // un doigt posé pour choisir ne doit pas devenir un joystick
   menu.hide();
@@ -96,6 +97,20 @@ function levelUp() {
 function choose(i: number) {
   if (state !== 'levelup' || !choices[i]) return;
   game.choose(choices[i]);
+  if (game.pendingLevels) levelUp();
+  else resume();
+}
+
+// Coffre ouvert : le run attend qu'on ait vu les gains ; un level up en attente passe ensuite.
+function chest() {
+  state = 'chest';
+  menu.inGame = false;
+  menu.show('chest', { chest: game.chestRewards! });
+}
+
+function chestDone() {
+  if (state !== 'chest') return;
+  game.chestRewards = null;
   if (game.pendingLevels) levelUp();
   else resume();
 }
@@ -148,6 +163,7 @@ app.ticker.add((tk) => {
     controls.read(input);
     game.update(input);
     if (game.over) gameOver();
+    else if (game.chestRewards) chest();
     else if (game.pendingLevels) levelUp();
   }
   if (state !== 'playing') acc = 0;

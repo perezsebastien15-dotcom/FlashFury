@@ -1,5 +1,32 @@
 # Avancement — FLASH FURY
 
+## Phase 4 — Ennemis et vagues (2026-11-30) ✅
+
+**Fait**
+- Bestiaire complet de la spec §8 (`data/enemies.json`), chaque ennemi avec son déplacement :
+  - Crâne volant et Démon cornu : poursuite (le Démon est lent et très résistant).
+  - Chauve-souris et Serpent : zigzag (rapide pour l'une, lent et résistant pour l'autre).
+  - Rose carnivore : immobile, tire des épines.
+  - Panthère noire : approche lente puis bond.
+  - Poignard ailé : charge en ligne droite sans virer.
+  - Méduse tatouée : laisse une traînée d'encre qui ralentit le joueur.
+- **WaveDirector** piloté par `data/waves/port.json` (`game/systems/WaveDirector.ts`, pur et testé) : segments en % de la durée (ennemis, rythme et plafond interpolés), courbe de la spec (30 → 80 → 150 → 250 → 400 ennemis).
+- Événements de vague : Encerclement (anneau qui se resserre), Ruée (colonne qui traverse l'écran), Essaim (jusqu'à 200 chauves-souris).
+- Élites toutes les 90 s à partir de 10:00 : 2× taille, 10× PV, contour doré, insensibles au recul, lâchent un **coffre**.
+- Coffre : 1, 3 ou 5 niveaux (70 / 25 / 5 %) tirés parmi les armes et passifs possédés, écran où les gains tombent un par un.
+- Objets au sol : braseros cassables (un toutes les 30 s, 3 au plus) qui lâchent Poulet rôti (+30 PV), Doublon (+10 or), Boussole de marin (attire toute l'XP) ou Flash (tue tout l'écran). Or affiché dans le HUD.
+- Atlas rangé en lignes de 1000 px (une seule texture qui reste sous la taille max des GPU mobiles).
+- Tests : directeur de vagues (interpolation, plafond, événements, élites, décors), vagues du Port cohérentes, Rose, Méduse, Panthère, élite et coffre, brasero, Flash. 45 tests.
+
+**Perf mesurée** (Chrome sur PC, dev) : 56 fps à 16:00 avec ~230 ennemis, épines et traînées.
+
+**Reste / connu**
+- Pas de boss ni de Faucheuse à 20:00 (phase 5) : le run continue après le chrono.
+- La roulette d'aiguilles du coffre et les évolutions (phase 6 ; le coffre de boss donnera l'évolution en priorité).
+- Sprites provisoires dessinés en code (phase 8).
+
+**Tester** : `npm run dev` et jouer. Pour sauter dans le temps en dev : `ff.game.time = 0.8 * ff.game.duration` dans la console (déclenche d'un coup les événements passés). `ff.game.usePickup('chest')` ouvre un coffre.
+
 ## Phase 3 — Contenu armes (2026-11-30) ✅
 
 **Fait**

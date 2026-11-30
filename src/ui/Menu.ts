@@ -10,7 +10,7 @@ import { account } from '../storage/hub';
 import { nearest } from './spatial';
 import './ui.css';
 
-export type Screen = 'title' | 'help' | 'settings' | 'pause' | 'levelup' | 'over';
+export type Screen = 'title' | 'help' | 'settings' | 'pause' | 'levelup' | 'chest' | 'over';
 
 export interface RunSummary {
   time: number; // s
@@ -34,6 +34,7 @@ export interface MenuActions {
   quit(): void; // retour au titre
   settingsChanged(): void;
   choose(i: number): void; // level up : carte choisie
+  chestDone(): void; // coffre : on reprend le run
 }
 
 // Edge sur Xbox démarre en mode « navigation » (la manette pilote un curseur) : on rappelle comment passer en mode jeu.
@@ -69,6 +70,7 @@ export class Menu {
       else if (action === 'fullscreen') toggleFullscreen();
       else if (action === 'tab') this.openTab(Number(target.dataset.tab));
       else if (action === 'choose') actions.choose(Number(target.dataset.i));
+      else if (action === 'chestOk') actions.chestDone();
       else if (action === 'bind') this.bind(target);
       else if (action === 'padreset') {
         settings.pad = clonePad(DEFAULT_PAD);
@@ -148,7 +150,7 @@ export class Menu {
     this.root.innerHTML = '';
   }
 
-  show(screen: Screen, data?: { levelUp?: LevelUpData; summary?: RunSummary }) {
+  show(screen: Screen, data?: { levelUp?: LevelUpData; chest?: Choice[]; summary?: RunSummary }) {
     this.screen = screen;
     let html = '';
     switch (screen) {
@@ -175,6 +177,12 @@ export class Menu {
           <div class="muted">${l.choices.map((_, i) => i + 1).join(' · ')}</div>`;
         break;
       }
+      case 'chest':
+        // Les gains apparaissent l'un après l'autre (spec §4 ; la roulette d'aiguilles viendra avec le juice, phase 8).
+        html = `<h2 class="banner">${t('chest')}</h2>
+          <div class="cards">${data!.chest!.map((c, i) => `<div class="card reward${c.kind === 'passive' ? ' passive' : ''}" style="animation-delay:${0.25 + i * 0.35}s">${cardBody(c, c.kind === 'passive' ? [{ id: c.id, level: c.level - 1 }] : [])}</div>`).join('')}</div>
+          <div class="buttons">${btn('chestOk', t('chestOk'))}</div>`;
+        break;
       case 'over': {
         const r = data!.summary!;
         html = `<h2 class="banner">${t('over')}</h2>
@@ -237,8 +245,8 @@ export class Menu {
   }
 }
 
-// Carte de level up : nom en banderole, badge NOUVEAU ou NIV. X, description courte (spec §11).
-function card(c: Choice, i: number, owned: LevelUpData['owned']) {
+// Carte de level up : nom en banderole, badge NOUVEAU ou NIV. X, description courte, détail du niveau (spec §11).
+function cardBody(c: Choice, owned: LevelUpData['owned']) {
   const [name, desc, badge] =
     c.kind === 'weapon' || c.kind === 'passive'
       ? [t(`${c.kind[0]}_${c.id}` as TextKey), t(`${c.kind[0]}_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
@@ -247,7 +255,11 @@ function card(c: Choice, i: number, owned: LevelUpData['owned']) {
         : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
   const lines = upgradeLines(c, owned);
   const detail = lines.length ? `<span class="card-up">${lines.join('<br>')}</span>` : '';
-  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span><span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span>${detail}</button>`;
+  return `<span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span>${detail}`;
+}
+
+function card(c: Choice, i: number, owned: LevelUpData['owned']) {
+  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span>${cardBody(c, owned)}</button>`;
 }
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;

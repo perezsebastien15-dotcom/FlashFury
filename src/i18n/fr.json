@@ -136,5 +136,7 @@
   "ps_crit": "Critique",
   "ps_effect": "Durée des effets",
   "ps_growth": "XP",
-  "statsTitle": "Tes stats"
+  "statsTitle": "Tes stats",
+  "chest": "COFFRE !",
+  "chestOk": "Continuer"
 }

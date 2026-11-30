@@ -72,6 +72,81 @@ const SPRITES: Record<string, [number, number, Draw]> = {
     g.fill({ color: INK, alpha: 0.55 });
     g.circle(22, 22, 4).circle(40, 42, 3).fill({ color: NAVY, alpha: 0.6 });
   }],
+  bat: [36, 24, (g) => {
+    g.poly([18, 10, 10, 2, 2, 8, 6, 12, 2, 18, 12, 14, 18, 20, 24, 14, 34, 18, 30, 12, 34, 8, 26, 2]).fill(INK).stroke({ color: INK, width: 2, join: 'round' });
+    g.circle(15, 11, 1.6).circle(21, 11, 1.6).fill(RED);
+  }],
+  snake: [40, 24, (g) => {
+    g.moveTo(4, 16).bezierCurveTo(10, 4, 16, 22, 24, 12).bezierCurveTo(28, 7, 32, 8, 34, 11).stroke({ color: INK, width: 9, cap: 'round' });
+    g.moveTo(4, 16).bezierCurveTo(10, 4, 16, 22, 24, 12).bezierCurveTo(28, 7, 32, 8, 34, 11).stroke({ color: GREEN, width: 5, cap: 'round' });
+    g.circle(34, 10, 1.5).fill(GOLD);
+  }],
+  flower: [40, 40, (g) => {
+    for (let k = 0; k < 6; k++) g.circle(20 + Math.cos(k) * 10, 18 + Math.sin(k) * 10, 7);
+    g.fill(RED).stroke({ color: INK, width: 2.5 });
+    g.circle(20, 18, 7).fill(GOLD).stroke({ color: INK, width: 2 });
+    g.moveTo(20, 28).lineTo(20, 39).stroke({ color: GREEN, width: 4 });
+  }],
+  panther: [44, 30, (g) => {
+    g.ellipse(22, 18, 17, 9).fill(INK);
+    g.circle(36, 11, 7).fill(INK);
+    g.poly([32, 6, 33, 1, 36, 5, 39, 1, 40, 6]).fill(INK);
+    g.moveTo(6, 16).quadraticCurveTo(0, 8, 4, 2).stroke({ color: INK, width: 3, cap: 'round' });
+    g.circle(38, 10, 1.6).fill(GOLD);
+  }],
+  demon: [48, 48, (g) => {
+    g.poly([10, 14, 6, 2, 16, 10]).poly([38, 14, 42, 2, 32, 10]).fill(PAPER).stroke({ color: INK, width: 2.5 });
+    g.circle(24, 26, 17).fill(RED).stroke({ color: INK, width: 4 });
+    g.poly([15, 22, 21, 25, 15, 27]).poly([33, 22, 27, 25, 33, 27]).fill(GOLD);
+    g.moveTo(16, 35).lineTo(32, 35).stroke({ color: INK, width: 3 });
+  }],
+  wingdagger: [36, 24, (g) => {
+    g.poly([4, 12, 14, 2, 18, 10]).poly([4, 12, 14, 22, 18, 14]).fill(PAPER).stroke({ color: INK, width: 2 });
+    g.poly([14, 9, 35, 12, 14, 15]).fill(PAPER).stroke({ color: INK, width: 2 });
+    g.rect(10, 9, 5, 6).fill(RED).stroke({ color: INK, width: 1.5 });
+  }],
+  jelly: [36, 40, (g) => {
+    for (const x of [9, 15, 21, 27]) g.moveTo(x, 18).quadraticCurveTo(x - 4, 28, x, 38);
+    g.stroke({ color: NAVY, width: 3, cap: 'round' });
+    g.arc(18, 18, 14, Math.PI, 0).lineTo(32, 20).lineTo(4, 20).fill(NAVY).stroke({ color: INK, width: 3 });
+    g.circle(13, 13, 2).circle(23, 13, 2).fill(PAPER);
+  }],
+  brazier: [32, 36, (g) => {
+    g.poly([8, 8, 12, 0, 16, 6, 20, 0, 24, 8]).fill(GOLD).stroke({ color: INK, width: 2 });
+    g.poly([4, 10, 28, 10, 22, 24, 10, 24]).fill(INK);
+    g.moveTo(16, 24).lineTo(16, 34).moveTo(10, 34).lineTo(22, 34).stroke({ color: INK, width: 3 });
+  }],
+  thorn: [16, 10, (g) => {
+    g.poly([1, 2, 15, 5, 1, 8]).fill(GREEN).stroke({ color: INK, width: 1.5 });
+  }],
+  trail: [64, 64, (g) => {
+    g.circle(32, 32, 30).fill({ color: NAVY, alpha: 0.4 });
+    g.circle(24, 26, 6).circle(40, 38, 5).fill({ color: INK, alpha: 0.35 });
+  }],
+  elite: [64, 64, (g) => {
+    g.circle(32, 32, 28).stroke({ color: GOLD, width: 5 }).stroke({ color: INK, width: 1.5 });
+  }],
+  chest: [34, 28, (g) => {
+    g.roundRect(2, 8, 30, 18, 3).fill(RED).stroke({ color: INK, width: 3 });
+    g.moveTo(2, 14).lineTo(32, 14).stroke({ color: INK, width: 2.5 });
+    g.rect(14, 11, 6, 7).fill(GOLD).stroke({ color: INK, width: 2 });
+  }],
+  chicken: [30, 26, (g) => {
+    g.ellipse(12, 14, 10, 8).fill(SKIN).stroke({ color: INK, width: 2.5 });
+    g.moveTo(20, 12).lineTo(27, 6).stroke({ color: INK, width: 4, cap: 'round' });
+    g.circle(27, 6, 2.5).fill(PAPER).stroke({ color: INK, width: 1.5 });
+  }],
+  coin: [20, 20, (g) => {
+    g.circle(10, 10, 8).fill(GOLD).stroke({ color: INK, width: 2.5 });
+    g.circle(10, 10, 4).stroke({ color: INK, width: 1.5 });
+  }],
+  magnet: [28, 28, (g) => {
+    g.circle(14, 14, 11).fill(PAPER).stroke({ color: INK, width: 3 });
+    g.poly([14, 4, 17, 14, 14, 24, 11, 14]).fill(RED).stroke({ color: INK, width: 1.5 });
+  }],
+  bomb: [28, 28, (g) => {
+    g.poly([14, 1, 17, 10, 27, 10, 19, 16, 22, 26, 14, 20, 6, 26, 9, 16, 1, 10, 11, 10]).fill(GOLD).stroke({ color: INK, width: 2.5 });
+  }],
   gem_black: [16, 20, (g) => drop(g, INK)],
   gem_blue: [16, 20, (g) => drop(g, NAVY)],
   gem_red: [16, 20, (g) => drop(g, RED)],
@@ -88,19 +163,29 @@ export type SpriteKey = keyof typeof SPRITES;
 export function buildAtlas(app: Application): Record<string, Texture> {
   const g = new Graphics();
   const frames: Record<string, Rectangle> = {};
+  // Rangées de ROW px au plus : une texture trop large dépasse la taille max des GPU mobiles.
+  const ROW = 1000;
   let x = 2;
-  let h = 0;
+  let y = 2;
+  let rowH = 0;
+  let maxX = 0;
   for (const [key, [w, hh, draw]] of Object.entries(SPRITES)) {
+    if (x + w > ROW) {
+      x = 2;
+      y += rowH + 4;
+      rowH = 0;
+    }
     const cell = new Graphics();
     draw(cell);
     cell.x = x;
-    cell.y = 2;
+    cell.y = y;
     g.addChild(cell);
-    frames[key] = new Rectangle(x, 2, w, hh);
+    frames[key] = new Rectangle(x, y, w, hh);
     x += w + 4; // marge : pas de bavure d'un sprite sur son voisin au filtrage
-    h = Math.max(h, hh);
+    rowH = Math.max(rowH, hh);
+    maxX = Math.max(maxX, x);
   }
-  const source = app.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, x, h + 4), resolution: 2, antialias: true }).source;
+  const source = app.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, maxX, y + rowH + 4), resolution: 2, antialias: true }).source;
   g.destroy({ children: true });
   return Object.fromEntries(Object.entries(frames).map(([k, frame]) => [k, new Texture({ source, frame })]));
 }

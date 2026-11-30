@@ -53,7 +53,7 @@ export class Hud {
     const s = Math.floor(game.time);
     set(this.clock, `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     this.clock.position.set(w / 2, 20);
-    set(this.kills, `☠ ${game.kills}`);
+    set(this.kills, `☠ ${game.kills}   ● ${game.gold}`);
     this.kills.position.set(w - 70, 22); // laisse la place au bouton pause
     this.inv.position.set(12, 52);
     if (game.inventoryVersion !== this.invVersion) this.drawInventory(game);

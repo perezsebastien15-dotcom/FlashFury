@@ -1,4 +1,4 @@
-import { ENEMY_DEFS, FOREVER, FX_BOLT, FX_WHIP, type Game, K_AURA, K_BOOMERANG, K_HOMING, K_ORBIT, K_STRAIGHT, K_ZONE, MAX_ENEMY_RADIUS, type OwnedWeapon, PIERCE_ALL } from './Game';
+import { FOREVER, FX_BOLT, FX_WHIP, type Game, K_AURA, K_BOOMERANG, K_HOMING, K_ORBIT, K_STRAIGHT, K_ZONE, isProp, MAX_ENEMY_RADIUS, type OwnedWeapon, PIERCE_ALL } from './Game';
 
 const chainHit = new Int32Array(32); // uid déjà touchés par l'éclair en cours (sans allocation)
 
@@ -88,7 +88,7 @@ export function fireWeapon(g: Game, w: OwnedWeapon, shot: number) {
         const n = g.grid.query(x0 + s.range / 2, y0 + s.height / 2, s.range / 2 + s.height / 2 + MAX_ENEMY_RADIUS, g.found);
         for (let q = 0; q < n; q++) {
           const j = g.found[q];
-          const r = ENEMY_DEFS[e.type[j]].radius;
+          const r = e.r[j];
           if (e.x[j] + r >= x0 && e.x[j] - r <= x0 + s.range && e.y[j] + r >= y0 && e.y[j] - r <= y0 + s.height) g.hit(j, w.wi, s.damage, s.hitCd, s.knock);
         }
         g.addFx(FX_WHIP, p.x, y0, side * s.range, s.height, 0.15);
@@ -102,7 +102,7 @@ export function fireWeapon(g: Game, w: OwnedWeapon, shot: number) {
         const r = k + Math.floor(g.rng() * (n - k)); // tirage sans remise, en place
         const j = g.found[r];
         g.found[r] = g.found[k];
-        if (!e.dead[j]) e.mark[j] = Math.max(e.mark[j], s.damage);
+        if (!e.dead[j] && !isProp(e.type[j])) e.mark[j] = Math.max(e.mark[j], s.damage);
       }
       break;
     }
