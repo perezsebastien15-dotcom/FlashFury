@@ -1,6 +1,6 @@
 name: APK debug
 
-# APK debug à chaque push sur main et sur chaque PR ; artefact téléchargeable depuis l'onglet Actions.
+# APK debug à chaque push sur main et sur chaque PR : artefact Actions + lien direct (pré-release) poussé sur ntfy.
 on:
   push:
     branches: [main]
@@ -10,6 +10,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # pré-release de l'APK
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,3 +41,28 @@ jobs:
           name: flashfury-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
+      # Lien direct sans compte GitHub : l'APK est publiée dans une pré-release par PR (apk-pr-N) ou pour main (apk-main),
+      # remplacée à chaque build. Puis notification ntfy (secret NTFY_TOPIC ; NTFY_URL facultatif, ntfy.sh par défaut).
+      - name: Publier l'APK et notifier
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          TAG=apk-main; [ -z "$PR" ] || TAG="apk-pr-$PR"
+          NAME="flashfury-${TAG#apk-}-${{ github.run_number }}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$NAME"
+          gh release delete "$TAG" --cleanup-tag -y 2>/dev/null || true
+          gh release create "$TAG" "$NAME" --target "$SHA" --prerelease --title "APK ${TAG#apk-}" --notes "APK debug, build ${{ github.run_number }}"
+          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$NAME"
+          echo "APK : $URL"
+          [ -n "$NTFY_TOPIC" ] || { echo "NTFY_TOPIC absent : pas de notification"; exit 0; }
+          MSG="${PR:+PR #$PR : $PR_TITLE}"; MSG="${MSG:-main}"
+          jq -n --arg t "$NTFY_TOPIC" --arg m "$MSG (build ${{ github.run_number }})" --arg u "$URL" \
+            '{topic:$t, title:"APK FlashFury prête", message:$m, tags:["package"], click:$u,
+              actions:[{action:"view", label:"Télécharger", url:$u, clear:true}]}' \
+          | curl -fsS -H "Content-Type: application/json" -d @- "${NTFY_URL:-https://ntfy.sh}"
