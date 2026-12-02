@@ -9,7 +9,7 @@ import SHOP from '../data/shop.json';
 import type { Choice } from '../game/levelup';
 import { completesEvolution } from '../game/evolutions';
 import { ACHIEVEMENT_IDS, ACHIEVEMENTS, buy, canBuy, isUnlocked, lockedBy, refund, SHOP_IDS, type ShopId, shopPrice } from '../game/meta';
-import { EVOLUTION_IDS, gearSprite, isEvolution, type PlayerStats, WEAPON_IDS } from '../game/stats';
+import { EVOLUTION_IDS, EVOLUTIONS, gearSprite, isEvolution, type PlayerStats, WEAPON_IDS } from '../game/stats';
 import { fmtStat, statRows, upgradeLines } from './describe';
 import { t, type TextKey } from '../i18n';
 import { clonePad, DEFAULT_PAD, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings, settings } from '../settings';
@@ -103,7 +103,8 @@ export class Menu {
       else if (action === 'banish') {
         this.banning = !this.banning;
         this.root.classList.toggle('banning', this.banning);
-      } else if (action === 'noop') return;
+      } else if (action === 'info') this.info(target);
+      else if (action === 'noop') return;
       else if (action === 'resume') actions.resume();
       else if (action === 'restart') actions.restart();
       else if (action === 'quit') actions.quit();
@@ -181,6 +182,16 @@ export class Menu {
     panes.forEach((p, k) => p.classList.toggle('on', k === i));
     this.tabs[this.screen!] = i;
     this.select(panes[i].querySelector<HTMLElement>('button, input') ?? tabs[i]);
+  }
+
+  // Grimoire : la vignette touchée (ou validée à la manette) décrit l'objet sous la grille. Pas encore rencontré : rien.
+  private info(el: HTMLElement) {
+    const box = this.root.querySelector('.book-info');
+    if (!box) return;
+    this.root.querySelectorAll('.item.on').forEach((e) => e.classList.remove('on'));
+    el.classList.add('on');
+    const key = el.dataset.key!;
+    box.innerHTML = meta.book.includes(key) ? bookText(key) : t('unknown');
   }
 
   // Level up, Y de la manette : comme le bouton Bannir.
@@ -297,7 +308,7 @@ export class Menu {
         const seen = new Set(meta.book);
         const entry = (key: string, name: string, sprite: string) => {
           const ok = seen.has(key);
-          return `<button type="button" class="item flash" data-go="noop">${sprite ? img(this.icon(sprite), ok) : `<span class="ico letters">${ok ? initials(name) : '?'}</span>`}<span>${ok ? name : t('unknown')}</span></button>`;
+          return `<button type="button" class="item flash" data-go="info" data-key="${key}">${sprite ? img(this.icon(sprite), ok) : `<span class="ico letters">${ok ? initials(name) : '?'}</span>`}<span>${ok ? name : t('unknown')}</span></button>`;
         };
         const pane = (keys: [string, string, string][]) => `<div class="muted">${t('bookCount').replace('{n}', String(keys.filter(([k]) => seen.has(k)).length)).replace('{m}', String(keys.length))}</div>
           <div class="grid book">${keys.map(([k, n, sp]) => entry(k, n, sp)).join('')}</div>`;
@@ -307,7 +318,7 @@ export class Menu {
           pane(PASSIVE_IDS.map((id) => [`p:${id}`, t(`p_${id}` as TextKey), `pas_${id}`])),
           pane(enemies.map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
           pane(ENEMY_IDS.filter((id) => ENEMY_MOVE[id] === 'boss').map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
-        ], this.tabs.book)}<div class="buttons">${btn('title', t('back'))}</div>`;
+        ], this.tabs.book)}<p class="book-info" aria-live="polite">${t('bookTap')}</p><div class="buttons">${btn('title', t('back'))}</div>`;
         break;
       }
       case 'settings':
@@ -464,3 +475,19 @@ function rewardText(a: string) {
 // Sprite de l'atlas en image ; pas encore rencontré / verrouillé : silhouette noire (spec §10).
 const img = (src: string, ok: boolean) => (src ? `<img class="ico${ok ? '' : ' shadow'}" src="${src}" alt="">` : '');
 const initials = (name: string) => name.split(/\s+/).map((m) => m[0]).join('').slice(0, 2).toUpperCase();
+
+// Texte d'une entrée du Grimoire (clé w:/p:/e: comme dans meta.book) : nom, description, et pour une évolution sa
+// recette ; les ennemis n'ont pas de texte, on montre leurs chiffres.
+function bookText(key: string) {
+  const [kind, id] = key.split(':');
+  if (kind === 'e') {
+    const e = ENEMIES[id as keyof typeof ENEMIES];
+    return `<b>${t(`e_${id}` as TextKey)}</b><br>${t('bookStats').replace('{hp}', String(e.hp)).replace('{speed}', String(e.speed)).replace('{damage}', String(e.damage))}`;
+  }
+  if (kind === 'p') return `<b>${t(`p_${id}` as TextKey)}</b><br>${t(`p_${id}_desc` as TextKey)}`;
+  if (isEvolution(id)) {
+    const evo = EVOLUTIONS[id];
+    return `<b>${t(`evo_${id}` as TextKey)}</b><br>${t(`evo_${id}_desc` as TextKey)}<br><span class="muted">${t('bookRecipe').replace('{w}', t(`w_${evo.weapon}` as TextKey)).replace('{p}', t(`p_${evo.passive}` as TextKey))}</span>`;
+  }
+  return `<b>${t(`w_${id}` as TextKey)}</b><br>${t(`w_${id}_desc` as TextKey)}`;
+}

@@ -161,6 +161,8 @@ button.card.locked { opacity: 0.6; }
 .ico.letters { display: flex; align-items: center; justify-content: center; border: 3px solid var(--ink); border-radius: 50%; background: var(--navy); color: var(--paper); font-size: 18px; width: 48px; height: 48px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; width: 100%; }
 .grid.book { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.grid.book button.item.on { background: var(--mustard); }
+.book-info { position: sticky; bottom: 0; z-index: 1; min-height: 3.6em; margin: 8px auto 0; max-width: 560px; padding: 6px 12px; text-align: center; background: var(--paper); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); } /* collée en bas : visible même quand la grille défile */
 button.item { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 10px; font-size: 14px; box-shadow: 3px 3px 0 var(--ink); }
 button.item:disabled { opacity: 0.7; cursor: default; }
 button.item.done { background: var(--mustard); }

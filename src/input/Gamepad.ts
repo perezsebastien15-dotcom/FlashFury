@@ -34,7 +34,23 @@ export class Pad {
   private rawDown = 0; // boutons physiques enfoncés à la frame précédente (affectation)
   private capture: { axis: boolean; done: (code: number | null) => void; base: number[] | null; until: number } | null = null;
 
+  private chosen = -1; // index (Gamepad.index) de la manette suivie par le joueur 1
+
   constructor(private readonly slot = 0) {} // n-ième manette branchée (0 : la première)
+
+  // Joueur 1 : la dernière manette dont on a pressé un bouton, sinon la première standard, sinon la première.
+  // « La première branchée » ne suffit pas : une manette qui dort (téléphone resté appairé en manette Bluetooth, NeonPad)
+  // prenait l'emplacement 0 et la vraie manette, en 1, n'était jamais lue.
+  private gamepad(): Gamepad | null {
+    const pads = [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g?.connected);
+    if (this.slot) return pads[this.slot] ?? null;
+    const used = pads.find((g) => g.index !== this.chosen && g.buttons.some((b) => b.pressed));
+    if (used) {
+      this.chosen = used.index;
+      this.down = this.rawDown = 0; // l'appui qui fait changer de manette compte
+    }
+    return pads.find((g) => g.index === this.chosen) ?? pads.find((g) => g.mapping === 'standard') ?? pads[0] ?? null;
+  }
 
   get capturing() {
     return this.capture !== null;
@@ -48,24 +64,11 @@ export class Pad {
 
   // Vibration de cette manette (si elle sait vibrer) : strong 0..1.
   rumble(ms: number, strong: number) {
-    let n = this.slot;
-    for (const g of navigator.getGamepads?.() ?? []) {
-      if (g?.connected && n-- === 0) {
-        g.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: Math.min(1, strong + 0.2) }).catch(() => {});
-        return;
-      }
-    }
+    this.gamepad()?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: Math.min(1, strong + 0.2) }).catch(() => {});
   }
 
   poll() {
-    let p: Gamepad | null = null;
-    let n = this.slot;
-    for (const g of navigator.getGamepads?.() ?? []) {
-      if (g?.connected && n-- === 0) {
-        p = g;
-        break;
-      }
-    }
+    const p = this.gamepad();
     if (!p) {
       this.lx = this.ly = this.pressed = this.down = this.rawDown = this.shoulder = 0;
       return;
