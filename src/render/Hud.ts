@@ -1,7 +1,7 @@
 import { type Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import GAME from '../data/game.json';
 import { ENEMY_IDS, type Game } from '../game/Game';
-import WEAPONS from '../data/weapons.json';
+import { gearSprite, isEvolution } from '../game/stats';
 import { t, type TextKey } from '../i18n';
 import type { TouchControls } from '../input/TouchControls';
 
@@ -120,13 +120,13 @@ export class Hud {
       const icon = this.icons[i];
       icon.visible = !!w;
       if (w) {
-        icon.texture = this.tex[WEAPONS[w.id].sprite] ?? this.tex.needle;
+        icon.texture = this.tex[gearSprite(w.id)] ?? this.tex.needle;
         icon.scale.set(Math.min(1, (CELL - 10) / Math.max(icon.texture.width, icon.texture.height)));
         icon.position.set(x + (CELL - 3) / 2, y + (CELL - 3) / 2 - 3);
       }
       const label = this.labels[i];
       const name = p ? t(`p_${p.id}` as TextKey).split(/\s+/).map((m) => m[0]).join('').slice(0, 2).toUpperCase() : '';
-      set(label, w ? String(w.level) : p ? `${name}${p.level}` : '');
+      set(label, w ? (isEvolution(w.id) ? t('evoMark') : String(w.level)) : p ? `${name}${p.level}` : '');
       label.position.set(x + (CELL - 3) / 2, w ? y + CELL - 11 : y + (CELL - 3) / 2);
     }
   }

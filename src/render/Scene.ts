@@ -1,7 +1,7 @@
 import { type Application, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
 import GAME from '../data/game.json';
-import WEAPONS from '../data/weapons.json';
-import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS, WEAPON_IDS } from '../game/Game';
+import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
+import { GEAR_IDS, gearSprite } from '../game/stats';
 import { buildAtlas, MARIN_RIG, MARIN_SCALE, paperTile } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
@@ -84,7 +84,7 @@ export class Scene {
     }
     this.world.addChild(this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
-    this.shotTex = WEAPON_IDS.map((id) => this.tex[WEAPONS[id].sprite] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
+    this.shotTex = GEAR_IDS.map((id) => this.tex[gearSprite(id)] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
   }
 
   // Texture d'une goutte selon sa valeur (seuils du plus gros au plus petit, dans game.json).

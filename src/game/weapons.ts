@@ -63,6 +63,11 @@ export function fireWeapon(g: Game, w: OwnedWeapon, shot: number) {
           x = e.x[t];
           y = e.y[t];
           g.hit(t, w.wi, s.damage, 0);
+          if (s.poison) {
+            // Hydre : empoisonne.
+            e.psn[t] = Math.max(e.psn[t], s.poison);
+            e.psnT[t] = Math.max(e.psnT[t], s.poisonTime);
+          }
           reach = s.reach;
         }
       }
@@ -92,6 +97,14 @@ export function fireWeapon(g: Game, w: OwnedWeapon, shot: number) {
           if (e.x[j] + r >= x0 && e.x[j] - r <= x0 + s.range && e.y[j] + r >= y0 && e.y[j] - r <= y0 + s.height) g.hit(j, w.wi, s.damage, s.hitCd, s.knock);
         }
         g.addFx(FX_WHIP, p.x, y0, side * s.range, s.height, 0.15);
+        // Chaîne de l'enfer : le sol frappé brûle (zones de feu le long du coup).
+        for (let z = 0; z < s.fire; z++) {
+          const i = g.shoot(w, K_ZONE, x0 + ((z + 0.5) * s.range) / s.fire, y0 + s.height / 2, 0, 0, s.life);
+          if (i < 0) break;
+          f.radius[i] = s.height / 2;
+          f.damage[i] = s.burn;
+          f.pierce[i] = PIERCE_ALL;
+        }
       }
       break;
     }

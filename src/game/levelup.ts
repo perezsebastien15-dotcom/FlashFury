@@ -1,6 +1,6 @@
 // Tirage des choix de level up (spec §4). Pur : testé sans le jeu.
 export type ItemKind = 'weapon' | 'passive';
-export type Choice = { kind: ItemKind; id: string; level: number } | { kind: 'heal' } | { kind: 'gold' };
+export type Choice = { kind: ItemKind; id: string; level: number } | { kind: 'evolution'; id: string } | { kind: 'heal' } | { kind: 'gold' };
 
 export interface Owned {
   id: string;

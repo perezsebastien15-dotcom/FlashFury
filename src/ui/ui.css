@@ -134,6 +134,9 @@ button.card {
 /* Coffre : mêmes cartes, non cliquables, qui tombent l'une après l'autre. */
 div.card.reward { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 230px; padding: 14px 12px; background: var(--paper); border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); opacity: 0; animation: reward 0.4s ease-out forwards; }
 @keyframes reward { from { opacity: 0; transform: translateY(-30px) rotate(-6deg) scale(0.8); } to { opacity: 1; transform: none; } }
+div.card.reward.evo { border-color: var(--mustard); box-shadow: 5px 5px 0 var(--ink), 0 0 0 4px var(--ink); }
+div.card.reward.evo .card-name { background: var(--mustard); color: var(--ink); }
+.card-evo { font-size: 13px; color: var(--red); }
 .card-up { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--green); }
 /* Panneau des stats à gauche des cartes ; masqué si l'écran est trop étroit pour les deux. */
 .panel:has(.levelup) { width: min(1100px, 100%); }
