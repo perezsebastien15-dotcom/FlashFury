@@ -6,6 +6,7 @@
 - **Le Port** : les tonneaux sont maintenant les objets cassables (ennemi `barrel`, lâche poulet/pièce/aimant/bombe) ; le décor n'a plus que des planches de quai estompées et des mouettes. Corde (le « halo jaune ») supprimée.
 - **Pin-up** redessinée : rousse glamour années 40 (mèche sur l'œil, fourreau vert pailleté fendu, gants blancs). Archétype, pas un perso existant. Le gabarit des persos accepte maintenant un torse sur mesure (`torso`) et des couleurs de manches/gants.
 - **Panthère** redessinée : gueule ouverte, crocs, reflets papier, œil doré.
+- **Barre de PV** : retirée de sous le perso, affichée en rouge juste sous la barre d'XP (le reste du HUD descend d'autant). Spec §11 mise à jour.
 - Limite connue : la pin-up reste un chibi (gabarit commun). Pour une silhouette élancée, il faudra un dessin dans `assets/custom/` ou un gabarit dédié.
 
 ## Phase 10 — Équilibrage et polish (2026-12-02) ✅

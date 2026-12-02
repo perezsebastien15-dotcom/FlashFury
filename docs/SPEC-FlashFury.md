@@ -262,7 +262,7 @@ Chaque succès débloque quelque chose : perso, map, arme ajoutée au pool, rang
 1. **Connexion** : page du hub (sur le VPS, renvoi automatique si pas de session, retour au jeu ensuite). Hors VPS (APK, dev) : invité.
 2. **Titre** : logo FLASH FURY en lettrage tattoo sur banderole, fond papier flash. Pseudo du joueur connecté + état de synchro. Boutons : Jouer, Boutique, Book, Succès, Réglages, Aide.
 3. **Sélection perso** → **Sélection map**.
-4. **HUD** : barre d'XP en haut (style banderole qui se remplit d'encre), timer au centre, niveau, kills, doublons. Icônes armes/passifs en bas à gauche avec niveau. PV sous le perso (petite barre).
+4. **HUD** : barre d'XP en haut (style banderole qui se remplit d'encre), timer au centre, niveau, kills, doublons. Icônes armes/passifs en bas à gauche avec niveau. PV en barre rouge juste sous la barre d'XP.
 5. **Level up** : 3 cartes façon flash sur papier, nom en banderole, description courte, badge « NOUVEAU » ou « NIV. X ». Indicateur discret si le choix complète une évolution.
 6. **Pause** : stats détaillées, inventaire, reprendre/quitter.
 7. **Fin de run** : temps, niveau, kills, dégâts par arme (tableau), doublons gagnés, nouveaux déblocages.
