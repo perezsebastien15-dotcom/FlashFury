@@ -1,10 +1,18 @@
+import ACH from '../data/achievements.json';
+import ENEMIES from '../data/enemies.json';
+import MAPS from '../data/maps.json';
+import PASSIVES from '../data/passives.json';
+import SHOP from '../data/shop.json';
+import { type AchievementId, emptyMeta, type Meta, type ShopId } from '../game/meta';
+import { GEAR_IDS } from '../game/stats';
 import { clonePad, DEFAULT_PAD, DEFAULT_SETTINGS, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings } from '../settings';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2; // 2 : méta-progression (phase 7)
 
 export interface SaveData {
   version: number;
   settings: Settings;
+  meta: Meta;
 }
 
 // Lecture défensive : la sauvegarde vient du disque ou du hub, elle peut être absente, corrompue ou d'une autre
@@ -16,8 +24,36 @@ export function parseSave(raw: string | null): SaveData {
   } catch {
     data = null;
   }
-  // shortcut: pas de migration tant qu'il n'y a qu'une version ; à écrire avec la méta (phase 7).
-  return { version: SAVE_VERSION, settings: parseSettings(isObject(data) && data.version === SAVE_VERSION ? data.settings : null) };
+  // Migration : la v1 n'avait que les réglages, la méta part de zéro. Version inconnue (plus récente) : défauts.
+  const v = isObject(data) && (data.version === 1 || data.version === SAVE_VERSION) ? data : null;
+  return { version: SAVE_VERSION, settings: parseSettings(v?.settings), meta: parseMeta(v?.meta) };
+}
+
+const BOOK = new Set([...GEAR_IDS.map((id) => `w:${id}`), ...Object.keys(PASSIVES).map((id) => `p:${id}`), ...Object.keys(ENEMIES).map((id) => `e:${id}`)]);
+const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+// Liste de chaînes connues, sans doublon (le reste est ignoré).
+const ids = <T extends string>(v: unknown, known: (x: string) => boolean): T[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is T => typeof x === 'string' && known(x)))] : []);
+
+// Méta : chaque champ invalide retombe sur sa valeur par défaut, les ids inconnus sont ignorés.
+export function parseMeta(m: unknown): Meta {
+  const out = emptyMeta();
+  if (!isObject(m)) return out;
+  out.doublons = Math.floor(count(m.doublons));
+  out.updatedAt = count(m.updatedAt);
+  if (isObject(m.shop)) for (const id of Object.keys(SHOP) as ShopId[]) {
+    const r = Math.floor(count(m.shop[id]));
+    if (r) out.shop[id] = Math.min(r, SHOP[id].ranks);
+  }
+  out.achievements = ids<AchievementId>(m.achievements, (x) => x in ACH);
+  out.book = ids(m.book, (x) => BOOK.has(x));
+  if (isObject(m.best)) for (const id of Object.keys(MAPS)) if (count(m.best[id])) out.best[id] = count(m.best[id]);
+  if (isObject(m.stats)) {
+    const s = m.stats;
+    Object.assign(out.stats, { kills: count(s.kills), runs: count(s.runs), time: count(s.time), maxLevel: count(s.maxLevel) });
+    out.stats.evolutions = ids(s.evolutions, (x) => GEAR_IDS.includes(x as never));
+    out.stats.bosses = ids(s.bosses, (x) => x in ENEMIES);
+  }
+  return out;
 }
 
 export function parseSettings(s: unknown): Settings {

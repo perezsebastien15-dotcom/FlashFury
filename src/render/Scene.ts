@@ -2,6 +2,7 @@ import { type Application, Container, Graphics, Particle, ParticleContainer, Spr
 import GAME from '../data/game.json';
 import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
 import { GEAR_IDS, gearSprite } from '../game/stats';
+import { fogLevel, waterPool } from '../game/mapfx';
 import { buildAtlas, MARIN_RIG, MARIN_SCALE, paperTile } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
@@ -54,6 +55,8 @@ export class Scene {
   private lastX = 0;
   private lastY = 0;
   private readonly hpBar = new Graphics();
+  private readonly terrain = new Graphics(); // murs du Salon, mares du Bayou (sous tout le reste)
+  private readonly fog = new Graphics(); // brume du Cimetière, en coordonnées écran
   private readonly enemyTex: Texture[];
   private readonly shotTex: Texture[];
   private camX = 0;
@@ -63,7 +66,7 @@ export class Scene {
   constructor(private readonly app: Application) {
     this.tex = buildAtlas(app);
     this.bg = new TilingSprite({ texture: paperTile(app), width: app.screen.width, height: app.screen.height });
-    app.stage.addChild(this.bg, this.world);
+    app.stage.addChild(this.bg, this.world, this.fog);
     this.gems = new Layer(this.tex.gem_black, GAME.gemMax);
     this.enemies = new Layer(this.tex.skull, GAME.enemyMax);
     this.shots = new Layer(this.tex.needle, GAME.projectileMax);
@@ -82,7 +85,7 @@ export class Scene {
         if (dir) this.limbs.push([sp, dir]);
       }
     }
-    this.world.addChild(this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
+    this.world.addChild(this.terrain, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
     this.shotTex = GEAR_IDS.map((id) => this.tex[gearSprite(id)] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
   }
@@ -93,8 +96,13 @@ export class Scene {
     return this.tex.gem_black;
   }
 
+  set visible(v: boolean) {
+    this.world.visible = this.fog.visible = v;
+  }
+
   // Remet la caméra sur le joueur sans glissement (nouveau run).
   snap(game: Game) {
+    this.bg.tint = Number(game.map.ground);
     this.camX = this.lastX = game.player.x;
     this.camY = this.lastY = game.player.y;
   }
@@ -117,6 +125,7 @@ export class Scene {
     this.bg.height = h;
     this.bg.tileScale.set(s);
     this.bg.tilePosition.set(this.world.x, this.world.y);
+    this.drawMap(game, w, h);
 
     const g = game.gems.f;
     this.gems.sync(game.gems.count, (p, i) => {
@@ -206,6 +215,32 @@ export class Scene {
     this.hpBar.clear();
     this.hpBar.rect(px - bw / 2, py + 26, bw, 6).fill(0x141414);
     this.hpBar.rect(px - bw / 2 + 1, py + 27, (bw - 2) * Math.min(1, Math.max(0, pl.hp / pl.maxHp)), 4).fill(0xc8102e);
+  }
+
+  // Particularités de la map (spec §9) : murs de l'arène, mares d'eau profonde visibles, brume par vagues.
+  private drawMap(game: Game, w: number, h: number) {
+    const t = this.terrain;
+    t.clear();
+    const m = game.map;
+    if (m.arena) t.rect(-m.arena - 12, -m.arena - 12, 2 * m.arena + 24, 2 * m.arena + 24).stroke({ color: 0x141414, width: 24 }).stroke({ color: 0xc8102e, width: 6 });
+    if (m.water) {
+      const c = m.water.cell;
+      const [x0, y0] = [Math.floor((this.camX - w / 2 / this.scale) / c) - 1, Math.floor((this.camY - h / 2 / this.scale) / c) - 1];
+      for (let cx = x0; cx <= x0 + Math.ceil(w / this.scale / c) + 2; cx++)
+        for (let cy = y0; cy <= y0 + Math.ceil(h / this.scale / c) + 2; cy++) {
+          const p = waterPool(m.water, cx, cy);
+          if (p) t.circle(p[0], p[1], m.water.radius);
+        }
+      t.fill({ color: 0x1f4e79, alpha: 0.35 }).stroke({ color: 0x141414, width: 3, alpha: 0.6 });
+    }
+    const f = this.fog;
+    f.clear();
+    const k = m.fog ? fogLevel(m.fog, game.time / game.duration) : 0;
+    if (!k) return;
+    // Trou de visibilité autour du joueur, bord adouci par un anneau à moitié opaque.
+    const [px, py, r] = [w / 2 + (game.player.x - this.camX) * this.scale, h / 2 + (game.player.y - this.camY) * this.scale, m.fog!.radius * this.scale];
+    f.rect(0, 0, w, h).fill({ color: 0x8a8578, alpha: 0.9 * k }).circle(px, py, r * 1.35).cut();
+    f.circle(px, py, r * 1.35).fill({ color: 0x8a8578, alpha: 0.45 * k }).circle(px, py, r).cut();
   }
 
   // Éclairs du Serpent, coups de Chaîne, explosions de la Poupée : quelques traits redessinés à chaque frame.

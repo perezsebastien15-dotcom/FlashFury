@@ -1,17 +1,24 @@
 import { Capacitor } from '@capacitor/core';
 import { codeLabel, type Pad } from '../input/Gamepad';
+import CHARACTERS from '../data/characters.json';
+import ENEMIES from '../data/enemies.json';
 import GAME from '../data/game.json';
+import MAPS from '../data/maps.json';
+import PASSIVES from '../data/passives.json';
+import SHOP from '../data/shop.json';
 import type { Choice } from '../game/levelup';
 import { completesEvolution } from '../game/evolutions';
-import type { PlayerStats } from '../game/stats';
-import { statRows, upgradeLines } from './describe';
+import { ACHIEVEMENT_IDS, ACHIEVEMENTS, buy, canBuy, isUnlocked, lockedBy, refund, SHOP_IDS, type ShopId, shopPrice } from '../game/meta';
+import { EVOLUTION_IDS, gearSprite, type PlayerStats, WEAPON_IDS } from '../game/stats';
+import { fmtStat, statRows, upgradeLines } from './describe';
 import { t, type TextKey } from '../i18n';
 import { clonePad, DEFAULT_PAD, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings, settings } from '../settings';
 import { account } from '../storage/hub';
+import { meta } from '../storage/save';
 import { nearest } from './spatial';
 import './ui.css';
 
-export type Screen = 'title' | 'help' | 'settings' | 'pause' | 'levelup' | 'chest' | 'over';
+export type Screen = 'title' | 'help' | 'settings' | 'pause' | 'levelup' | 'chest' | 'over' | 'characters' | 'maps' | 'shop' | 'achievements' | 'book';
 
 export interface RunSummary {
   time: number; // s
@@ -19,6 +26,8 @@ export interface RunSummary {
   kills: number;
   victory: boolean; // a tenu jusqu'à la Faucheuse
   reaperKills: number;
+  doublons: number; // gagnés pendant le run
+  unlocked: string[]; // succès obtenus
 }
 
 // Ce que l'écran de level up montre : les choix, et l'état du joueur pour le panneau et les cartes.
@@ -27,10 +36,13 @@ export interface LevelUpData {
   stats: PlayerStats;
   player: { maxHp: number; magnet: number };
   owned: { id: string; level: number }[]; // armes et passifs possédés
+  rerolls: number;
+  banishes: number;
+  skips: number;
 }
 
 export interface MenuActions {
-  play(): void;
+  start(character: string, map: string): void;
   pause(): void;
   resume(): void;
   restart(): void;
@@ -38,6 +50,10 @@ export interface MenuActions {
   settingsChanged(): void;
   choose(i: number): void; // level up : carte choisie
   chestDone(): void; // coffre : on reprend le run
+  reroll(): void; // level up : nouveaux choix
+  banish(i: number): void; // level up : carte bannie du run
+  skip(): void; // level up : passer
+  metaChanged(): void; // achat ou remboursement à sauvegarder
 }
 
 // Edge sur Xbox démarre en mode « navigation » (la manette pilote un curseur) : on rappelle comment passer en mode jeu.
@@ -52,8 +68,11 @@ export class Menu {
   private readonly pauseBtn: HTMLButtonElement;
   private binding: HTMLElement | null = null; // bouton de réglage manette en attente d'un appui
   private readonly tabs: Partial<Record<Screen, number>> = {}; // onglet ouvert par écran, retrouvé à la visite suivante
+  private character = 'marin'; // perso choisi, en attente de la map
+  private banning = false; // level up : le prochain choix bannit au lieu de prendre
 
-  constructor(private readonly actions: MenuActions, private readonly pad: Pad) {
+  // icon : image (data URL) d'un sprite de l'atlas, pour le Book et les choix de perso.
+  constructor(private readonly actions: MenuActions, private readonly pad: Pad, private readonly icon: (key: string) => string = () => '') {
     this.root = document.body.appendChild(document.createElement('div'));
     this.root.id = 'ui';
     this.pauseBtn = document.body.appendChild(document.createElement('button'));
@@ -66,13 +85,34 @@ export class Menu {
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
       const action = target?.dataset.go;
       if (!action) return;
-      if (action === 'play') actions.play();
+      if (action === 'play') this.show('characters');
+      else if (action === 'pickChar') {
+        this.character = target.dataset.id!;
+        this.show('maps');
+      } else if (action === 'pickMap') actions.start(this.character, target.dataset.id!);
+      else if (action === 'buy') {
+        if (buy(meta, target.dataset.id as ShopId)) actions.metaChanged();
+        this.redraw();
+      } else if (action === 'refund') {
+        refund(meta);
+        actions.metaChanged();
+        this.redraw();
+      } else if (action === 'reroll') actions.reroll();
+      else if (action === 'skip') actions.skip();
+      else if (action === 'banish') {
+        this.banning = !this.banning;
+        this.root.classList.toggle('banning', this.banning);
+      } else if (action === 'noop') return;
       else if (action === 'resume') actions.resume();
       else if (action === 'restart') actions.restart();
       else if (action === 'quit') actions.quit();
       else if (action === 'fullscreen') toggleFullscreen();
       else if (action === 'tab') this.openTab(Number(target.dataset.tab));
-      else if (action === 'choose') actions.choose(Number(target.dataset.i));
+      else if (action === 'choose') {
+        const i = Number(target.dataset.i);
+        if (this.banning) actions.banish(i);
+        else actions.choose(i);
+      }
       else if (action === 'chestOk') actions.chestDone();
       else if (action === 'bind') this.bind(target);
       else if (action === 'padreset') {
@@ -91,7 +131,7 @@ export class Menu {
     // Level up au clavier : 1 / 2 / 3 (spec §3).
     window.addEventListener('keydown', (e) => {
       const i = Number(e.key) - 1;
-      if (this.screen === 'levelup' && i >= 0 && i < this.root.querySelectorAll('.card').length) actions.choose(i);
+      if (this.screen === 'levelup' && i >= 0 && i < this.root.querySelectorAll('.card').length) (this.root.querySelectorAll<HTMLElement>('.card')[i]).click();
     });
   }
 
@@ -142,6 +182,11 @@ export class Menu {
     this.select(panes[i].querySelector<HTMLElement>('button, input') ?? tabs[i]);
   }
 
+  // Level up, Y de la manette : comme le bouton Bannir.
+  toggleBan() {
+    this.root.querySelector<HTMLElement>('[data-go="banish"]')?.click();
+  }
+
   // Bouton pause visible seulement pendant la partie.
   set inGame(v: boolean) {
     this.pauseBtn.classList.toggle('show', v);
@@ -153,14 +198,24 @@ export class Menu {
     this.root.innerHTML = '';
   }
 
+  // Redessine l'écran en gardant la sélection (boutique après un achat).
+  private redraw() {
+    const go = this.sel?.dataset.go;
+    const id = this.sel?.dataset.id;
+    this.show(this.screen!);
+    const again = [...this.root.querySelectorAll<HTMLElement>('[data-go]')].find((e) => e.dataset.go === go && e.dataset.id === id && !(e as HTMLButtonElement).disabled);
+    if (again) this.select(again);
+  }
+
   show(screen: Screen, data?: { levelUp?: LevelUpData; chest?: Choice[]; summary?: RunSummary }) {
     this.screen = screen;
+    this.banning = false;
     let html = '';
     switch (screen) {
       case 'title':
         html = `<h1 class="banner">${t('title')}</h1>
-          <div class="muted">${account.pseudo ? t('connectedAs') + esc(account.pseudo) : t('guest')}</div>
-          <div class="buttons">${btn('play', t('play'))}${btn('settings', t('settings'))}${btn('help', t('help'))}</div>
+          <div class="muted">${account.pseudo ? t('connectedAs') + esc(account.pseudo) : t('guest')} · ${t('doublons')} : ${meta.doublons}</div>
+          <div class="buttons">${btn('play', t('play'))}${btn('shop', t('shop'))}${btn('book', t('book'))}${btn('achievements', t('achievements'))}${btn('settings', t('settings'))}${btn('help', t('help'))}</div>
           ${hasPad() ? '' : `<p class="muted">${t('pressPad')}</p>`}${XBOX_HINT}`;
         break;
       case 'help':
@@ -177,7 +232,8 @@ export class Menu {
         html = `<h2 class="banner">${t('levelUp')}</h2>
           <div class="levelup"><table class="stats"><caption>${t('statsTitle')}</caption>${rows}</table>
           <div class="cards">${l.choices.map((c, i) => card(c, i, l.owned)).join('')}</div></div>
-          <div class="muted">${l.choices.map((_, i) => i + 1).join(' · ')}</div>`;
+          <div class="muted">${l.choices.map((_, i) => i + 1).join(' · ')}<span class="ban-hint"> · ${t('banishHint')}</span></div>
+          <div class="buttons">${l.rerolls ? btn('reroll', `${t('reroll')} (${l.rerolls})`) : ''}${l.banishes ? btn('banish', `${t('banish')} (${l.banishes})`) : ''}${l.skips ? btn('skip', `${t('skip')} (${l.skips})`) : ''}</div>`;
         break;
       }
       case 'chest':
@@ -189,8 +245,66 @@ export class Menu {
       case 'over': {
         const r = data!.summary!;
         html = `<h2 class="banner">${t(r.victory ? 'victory' : 'over')}</h2>
-          <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr>${r.reaperKills ? `<tr><td>${t('overReapers')}</td><td>${r.reaperKills}</td></tr>` : ''}</table>
+          <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr>${r.reaperKills ? `<tr><td>${t('overReapers')}</td><td>${r.reaperKills}</td></tr>` : ''}<tr><td>${t('overDoublons')}</td><td>${r.doublons}</td></tr></table>
+          ${r.unlocked.length ? `<p><b>${t('overUnlocked')}</b><br>${r.unlocked.map((a) => `${t(`a_${a}` as TextKey)} — ${rewardText(a)}`).join('<br>')}</p>` : ''}
           <div class="buttons">${btn('restart', t('replay'))}${btn('quit', t('toTitle'))}</div>`;
+        break;
+      }
+      case 'characters':
+        html = `<h2 class="banner">${t('chooseCharacter')}</h2>
+          <div class="cards">${CHARACTER_IDS.map((id) => {
+            const c = CHARACTERS[id];
+            const ok = isUnlocked(meta, 'character', id);
+            return `<button type="button" class="card pick${ok ? '' : ' locked'}" data-go="pickChar" data-id="${id}"${ok ? '' : ' disabled'}>
+              <span class="card-name">${t(`ch_${id}` as TextKey)}</span>${img(this.icon(gearSprite(c.weapon as never)), ok)}
+              <span class="card-desc">${t(`ch_${id}_desc` as TextKey)}</span><span class="card-up">${t(`w_${c.weapon}` as TextKey)}</span>
+              ${ok ? '' : `<span class="card-lock">${t('unlockBy')}${t(`a_${lockedBy('character', id)}` as TextKey)}</span>`}</button>`;
+          }).join('')}</div><div class="buttons">${btn('title', t('back'))}</div>`;
+        break;
+      case 'maps':
+        html = `<h2 class="banner">${t('chooseMap')}</h2>
+          <div class="cards">${MAP_IDS.map((id) => {
+            const ok = isUnlocked(meta, 'map', id);
+            return `<button type="button" class="card pick${ok ? '' : ' locked'}" data-go="pickMap" data-id="${id}"${ok ? '' : ' disabled'}>
+              <span class="card-name">${t(`m_${id}` as TextKey)}</span><span class="card-desc">${t(`m_${id}_desc` as TextKey)}</span>
+              ${meta.best[id] ? `<span class="card-up">${t('bestTime')}${clock(meta.best[id])}</span>` : ''}
+              ${ok ? '' : `<span class="card-lock">${t('unlockBy')}${t(`a_${lockedBy('map', id)}` as TextKey)}</span>`}</button>`;
+          }).join('')}</div><div class="buttons">${btn('play', t('back'))}</div>`;
+        break;
+      case 'shop':
+        html = `<h2 class="banner">${t('shop')}</h2><div class="muted">${t('doublons')} : ${meta.doublons}</div>
+          <div class="grid">${SHOP_IDS.map((id) => {
+            const it = SHOP[id];
+            const r = meta.shop[id] ?? 0;
+            const lock = lockedBy('shop', id);
+            const state = !isUnlocked(meta, 'shop', id) ? `<span class="card-lock">${t('unlockBy')}${t(`a_${lock}` as TextKey)}</span>` : r >= it.ranks ? `<span class="badge">${t('maxed')}</span>` : `<span class="price">${shopPrice(id, r)} ●</span>`;
+            return `<button type="button" class="item" data-go="buy" data-id="${id}"${canBuy(meta, id) ? '' : ' disabled'}>
+              <b>${t(`s_${id}` as TextKey)}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(it.ranks - r)}</span>
+              <span>${t(`ps_${it.stat}` as TextKey)} ${fmtStat(it.stat as keyof PlayerStats, it.stat in ADD ? it.value : 1 + it.value)}</span>${state}</button>`;
+          }).join('')}</div>
+          <p class="muted">${t('shopHint')}</p><div class="buttons">${btn('refund', t('refund'))}${btn('title', t('back'))}</div>`;
+        break;
+      case 'achievements':
+        html = `<h2 class="banner">${t('achievements')}</h2><div class="muted">${meta.achievements.length} / ${ACHIEVEMENT_IDS.length}</div>
+          <div class="grid">${ACHIEVEMENT_IDS.map((a) => `<button type="button" class="item${meta.achievements.includes(a) ? ' done' : ''}" data-go="noop">
+            <b>${meta.achievements.includes(a) ? '★ ' : ''}${t(`a_${a}` as TextKey)}</b><span>${rewardText(a)}</span></button>`).join('')}</div>
+          <div class="buttons">${btn('title', t('back'))}</div>`;
+        break;
+      case 'book': {
+        const seen = new Set(meta.book);
+        const entry = (key: string, name: string, sprite: string) => {
+          const ok = seen.has(key);
+          return `<button type="button" class="item flash" data-go="noop">${sprite ? img(this.icon(sprite), ok) : `<span class="ico letters">${ok ? initials(name) : '?'}</span>`}<span>${ok ? name : t('unknown')}</span></button>`;
+        };
+        const pane = (keys: [string, string, string][]) => `<div class="muted">${t('bookCount').replace('{n}', String(keys.filter(([k]) => seen.has(k)).length)).replace('{m}', String(keys.length))}</div>
+          <div class="grid book">${keys.map(([k, n, sp]) => entry(k, n, sp)).join('')}</div>`;
+        const enemies = ENEMY_IDS.filter((id) => ENEMY_MOVE[id] !== 'boss');
+        html = `<h2 class="banner">${t('book')}</h2>${tabbed([t('bookWeapons'), t('bookPassives'), t('bookEnemies'), t('bookBosses')], [
+          pane([...WEAPON_IDS.map((id): [string, string, string] => [`w:${id}`, t(`w_${id}` as TextKey), gearSprite(id)]), ...EVOLUTION_IDS.map((id): [string, string, string] => [`w:${id}`, t(`evo_${id}` as TextKey), gearSprite(id)])]),
+          pane(PASSIVE_IDS.map((id) => [`p:${id}`, t(`p_${id}` as TextKey), ''])),
+          pane(enemies.map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
+          pane(ENEMY_IDS.filter((id) => ENEMY_MOVE[id] === 'boss').map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
+        ], this.tabs.book)}<div class="buttons">${btn('title', t('back'))}</div>`;
         break;
       }
       case 'settings':
@@ -212,8 +326,8 @@ export class Menu {
         break;
     }
     this.root.className = `open${screen === 'pause' || screen === 'levelup' || screen === 'over' ? ' dim' : ''}`;
-    this.root.innerHTML = `<div class="panel${screen === 'settings' ? ' scroll' : ''}">${html}</div>`;
-    this.select(this.root.querySelector<HTMLElement>('.pane.on :is(button, input), button.card') ?? this.root.querySelector<HTMLElement>('.buttons button'));
+    this.root.innerHTML = `<div class="panel${screen === 'settings' || screen === 'shop' || screen === 'achievements' || screen === 'book' ? ' scroll' : ''}">${html}</div>`;
+    this.select(this.root.querySelector<HTMLElement>('.pane.on :is(button, input), button.card:not(:disabled), button.item:not(:disabled)') ?? this.root.querySelector<HTMLElement>('.buttons button'));
   }
 
   // Affectation : le bouton affiche l'attente, la manette capte le prochain appui (ou axe), puis on sauvegarde.
@@ -326,3 +440,24 @@ function seg(key: 'quality' | 'joystick', label: string, values: readonly string
     .map((v) => `<label><input type="radio" name="${key}" data-setting="${key}" value="${v}" ${settings[key] === v ? 'checked' : ''}><span>${name(v)}</span></label>`)
     .join('')}</div></div>`;
 }
+
+const CHARACTER_IDS = Object.keys(CHARACTERS) as (keyof typeof CHARACTERS)[];
+const MAP_IDS = Object.keys(MAPS) as (keyof typeof MAPS)[];
+const PASSIVE_IDS = Object.keys(PASSIVES);
+const ENEMY_IDS = Object.keys(ENEMIES) as (keyof typeof ENEMIES)[];
+const ENEMY_MOVE = Object.fromEntries(ENEMY_IDS.map((id) => [id, ENEMIES[id].move])) as Record<string, string>;
+// Bonus de boutique ajoutés tels quels (le reste est un multiplicateur affiché en %).
+const ADD: Record<string, true> = { armor: true, recovery: true, rerolls: true, banishes: true, skips: true, revival: true, crit: true };
+
+// Récompense d'un succès, en clair.
+function rewardText(a: string) {
+  const u = ACHIEVEMENTS[a as keyof typeof ACHIEVEMENTS].unlock;
+  if (!u) return t('rewardNone');
+  const [kind, id] = Object.entries(u)[0];
+  const key = kind === 'character' ? `ch_${id}` : kind === 'map' ? `m_${id}` : kind === 'weapon' ? `w_${id}` : `s_${id}`;
+  return t('reward') + t(key as TextKey);
+}
+
+// Sprite de l'atlas en image ; pas encore rencontré / verrouillé : silhouette noire (spec §10).
+const img = (src: string, ok: boolean) => (src ? `<img class="ico${ok ? '' : ' shadow'}" src="${src}" alt="">` : '');
+const initials = (name: string) => name.split(/\s+/).map((m) => m[0]).join('').slice(0, 2).toUpperCase();

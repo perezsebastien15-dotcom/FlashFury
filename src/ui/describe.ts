@@ -13,8 +13,9 @@ export function signed(v: number) {
 const pct = (v: number) => `${signed(Math.round(v * 100))} %`;
 
 // Valeur d'un bonus du joueur telle qu'on la lit : multiplicateurs en écart %, ajouts en nombre.
+const ADDED: (keyof PlayerStats)[] = ['amount', 'armor', 'recovery', 'rerolls', 'banishes', 'skips', 'revival'];
 export function fmtStat(stat: keyof PlayerStats, v: number) {
-  if (stat === 'amount' || stat === 'armor') return signed(v);
+  if (ADDED.includes(stat)) return signed(v);
   return pct(v - BASE_STATS[stat]);
 }
 

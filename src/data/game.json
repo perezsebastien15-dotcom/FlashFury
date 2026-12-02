@@ -48,6 +48,14 @@
   "slowFactor": 0.5,
   "knockDecay": 8,
   "critMul": 2,
+  "meta": {
+    "perMinute": 10,
+    "killsPerDoublon": 50
+  },
+  "revival": {
+    "hp": 0.5,
+    "iframes": 2
+  },
   "weaponDefaults": {
     "damage": 0,
     "cooldown": 1,

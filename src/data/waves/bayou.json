@@ -1,0 +1,137 @@
+{
+  "segments": [
+    {
+      "at": 0,
+      "enemies": [
+        "skull"
+      ],
+      "rate": 1.7,
+      "max": 33
+    },
+    {
+      "at": 0.1,
+      "enemies": [
+        "skull",
+        "bat"
+      ],
+      "rate": 3.3,
+      "max": 88
+    },
+    {
+      "at": 0.25,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose"
+      ],
+      "rate": 5.5,
+      "max": 165
+    },
+    {
+      "at": 0.5,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose",
+        "demon",
+        "jelly"
+      ],
+      "rate": 7.7,
+      "max": 275
+    },
+    {
+      "at": 0.75,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose",
+        "demon",
+        "jelly"
+      ],
+      "rate": 11.0,
+      "max": 440
+    }
+  ],
+  "events": [
+    {
+      "at": 0.15,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 40
+    },
+    {
+      "at": 0.3,
+      "type": "encircle",
+      "enemy": "skull",
+      "count": 60
+    },
+    {
+      "at": 0.4,
+      "type": "rush",
+      "enemy": "jelly",
+      "count": 25
+    },
+    {
+      "at": 0.55,
+      "type": "swarm",
+      "enemy": "snake",
+      "count": 80
+    },
+    {
+      "at": 0.6,
+      "type": "encircle",
+      "enemy": "snake",
+      "count": 50
+    },
+    {
+      "at": 0.7,
+      "type": "rush",
+      "enemy": "jelly",
+      "count": 40
+    },
+    {
+      "at": 0.8,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 200
+    },
+    {
+      "at": 0.9,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 200
+    }
+  ],
+  "elites": {
+    "from": 0.5,
+    "every": 0.075,
+    "enemies": [
+      "snake",
+      "panther",
+      "demon"
+    ]
+  },
+  "bosses": [
+    {
+      "at": 0.5,
+      "enemy": "baron",
+      "hp": 1
+    },
+    {
+      "at": 0.75,
+      "enemy": "baron",
+      "hp": 2
+    }
+  ],
+  "props": {
+    "every": 0.025,
+    "max": 3,
+    "enemy": "brazier"
+  }
+}

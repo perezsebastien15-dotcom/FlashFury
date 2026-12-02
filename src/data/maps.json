@@ -1,6 +1,6 @@
 {
-  "port": {
-    "duration": 1200,
-    "waves": "port"
-  }
+  "port": { "duration": 1200, "waves": "port", "ground": "0xffffff" },
+  "salon": { "duration": 1200, "waves": "salon", "ground": "0xf7dfc6", "arena": 760 },
+  "cimetiere": { "duration": 1200, "waves": "cimetiere", "ground": "0xe4ddcb", "fog": { "every": 0.1, "length": 0.05, "radius": 240 } },
+  "bayou": { "duration": 1200, "waves": "bayou", "ground": "0xe3e6c8", "water": { "cell": 300, "chance": 0.35, "radius": 120, "slow": 0.55 } }
 }

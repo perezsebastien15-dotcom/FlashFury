@@ -1,0 +1,138 @@
+{
+  "segments": [
+    {
+      "at": 0,
+      "enemies": [
+        "skull"
+      ],
+      "rate": 2.0,
+      "max": 39
+    },
+    {
+      "at": 0.1,
+      "enemies": [
+        "skull",
+        "bat"
+      ],
+      "rate": 3.9,
+      "max": 104
+    },
+    {
+      "at": 0.25,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose"
+      ],
+      "rate": 6.5,
+      "max": 195
+    },
+    {
+      "at": 0.5,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose",
+        "demon",
+        "dagger"
+      ],
+      "rate": 9.1,
+      "max": 325
+    },
+    {
+      "at": 0.75,
+      "enemies": [
+        "skull",
+        "bat",
+        "snake",
+        "panther",
+        "rose",
+        "demon",
+        "dagger",
+        "jelly"
+      ],
+      "rate": 13.0,
+      "max": 520
+    }
+  ],
+  "events": [
+    {
+      "at": 0.15,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 40
+    },
+    {
+      "at": 0.3,
+      "type": "encircle",
+      "enemy": "skull",
+      "count": 60
+    },
+    {
+      "at": 0.4,
+      "type": "rush",
+      "enemy": "dagger",
+      "count": 25
+    },
+    {
+      "at": 0.5,
+      "type": "encircle",
+      "enemy": "demon",
+      "count": 30
+    },
+    {
+      "at": 0.6,
+      "type": "encircle",
+      "enemy": "snake",
+      "count": 50
+    },
+    {
+      "at": 0.7,
+      "type": "rush",
+      "enemy": "dagger",
+      "count": 40
+    },
+    {
+      "at": 0.8,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 200
+    },
+    {
+      "at": 0.9,
+      "type": "swarm",
+      "enemy": "bat",
+      "count": 200
+    }
+  ],
+  "elites": {
+    "from": 0.5,
+    "every": 0.075,
+    "enemies": [
+      "snake",
+      "panther",
+      "demon"
+    ]
+  },
+  "bosses": [
+    {
+      "at": 0.5,
+      "enemy": "madtattoo",
+      "hp": 1
+    },
+    {
+      "at": 0.75,
+      "enemy": "madtattoo",
+      "hp": 2
+    }
+  ],
+  "props": {
+    "every": 0.025,
+    "max": 3,
+    "enemy": "brazier"
+  }
+}
