@@ -1,5 +1,13 @@
 # Avancement — FLASH FURY
 
+## Musique (2026-12-02) ✅
+- **Musique générée en code** (`src/audio/music.ts`, Web Audio, comme les sons) : aucun fichier audio, zéro poids en plus dans l'APK.
+- Style psychobilly / surf : contrebasse slappée, guitare twang avec écho court, accords en contretemps, batterie.
+- Partitions dans `src/data/music.json` : une piste par map (Port surf, Salon rockabilly swing, Cimetière psychobilly en mineur, Bayou swamp blues), plus `title` (menus) et `boss` (tant qu'un boss est en vie).
+- Format : 16 pas par mesure, nombres = demi-tons au-dessus de l'accord de la mesure (`prog`), `-` tient la note, `.` silence, `x` coup.
+- Volume : réglage « Volume de la musique » existant. En pause, la musique se coupe et reprend où elle en était ; appli en arrière-plan = silence.
+- Tester : lancer un run, écouter ; `npx vitest run tests/music.test.ts` vérifie que toutes les partitions se lisent.
+
 ## Retours de playtest n°1 (2026-12-02) ✅
 - **Gouttes d'encre** : seuils de couleur revus (`game.json` → `gems`) : noire 1–2 XP, bleue 3–9, rouge 10+. Avant, presque tout le menu fretin donnait du noir. Spec §4 mise à jour.
 - **Doublons au HUD** : le compteur affiche ce que le run rapporterait maintenant (pièces + temps + kills, × cupidité, même formule que l'écran de fin). Avant il ne comptait que les pièces, donc restait à 0.

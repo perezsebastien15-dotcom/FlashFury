@@ -26,7 +26,7 @@ Un tatoueur maudit s'est fait voler ses flashs. Les motifs prennent vie et défe
 | Identité / connexion | **Hub des jeux** (`HUB_URL`, cookie de session partagé sur `*.jeux.aurelsea.ovh`) | Un seul compte joueur pour tous les jeux du VPS, inscription libre, déjà en place |
 | Sauvegarde en ligne | API du hub : `saves/flashfury` (JSON par joueur), `scores/flashfury` | Aucun backend à maintenir côté jeu |
 | Manette | **Gamepad API** (`input/Gamepad.ts` repris de NeonRift : actions réglables, affectation manuelle) | Manettes USB / Bluetooth (Xbox, PlayStation, 8BitDo, génériques) |
-| Audio | SFX générés (style jsfxr) en `.ogg` + musique boucle optionnelle | Zéro dépendance externe |
+| Audio | SFX et musique générés en Web Audio (partitions dans `data/music.json`, une piste par map + menus + boss) | Zéro dépendance externe, zéro fichier audio |
 
 **Contraintes** :
 - Backend : **serveur Node du jeu** + **hub existant**. Aucune API tierce, aucun abonnement.
