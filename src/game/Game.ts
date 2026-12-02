@@ -2,11 +2,16 @@ import CHARACTERS from '../data/characters.json';
 import ENEMIES from '../data/enemies.json';
 import GAME from '../data/game.json';
 import MAPS from '../data/maps.json';
+import BAYOU from '../data/waves/bayou.json';
+import CIMETIERE from '../data/waves/cimetiere.json';
 import PORT from '../data/waves/port.json';
+import SALON from '../data/waves/salon.json';
 import { Pool } from './entities/Pool';
 import { type Choice, drawChoices } from './levelup';
 import { readyEvolutions } from './evolutions';
-import { effective, type EvolutionId, EVOLUTIONS, GEAR_IDS, type GearId, isEvolution, maxLevel, PASSIVE_IDS, type PassiveId, playerStats, type PlayerStats, WEAPON_IDS, weaponKind, type WeaponKind, type WeaponStats } from './stats';
+import { type Fog, inWater, type Water } from './mapfx';
+import type { RunRecord } from './meta';
+import { addStats, BASE_STATS, effective, type EvolutionId, EVOLUTIONS, GEAR_IDS, type GearId, isEvolution, maxLevel, PASSIVE_IDS, type PassiveId, playerStats, type PlayerStats, WEAPON_IDS, type WeaponId, weaponKind, type WeaponKind, type WeaponStats } from './stats';
 import { SpatialHash } from './systems/SpatialHash';
 import { type WaveEvent, WaveDirector, type Waves } from './systems/WaveDirector';
 import { fireWeapon } from './weapons';
@@ -71,7 +76,8 @@ const ATTACKS: BossAttack[] = [];
 const BOSS_ATTACKS = ENEMY_DEFS.map((d) => (d.boss?.attacks ?? []).map((a) => ATTACKS.push(a) - 1));
 export { WEAPON_IDS };
 
-const WAVES: Record<string, Waves> = { port: PORT as Waves };
+const WAVES: Record<string, Waves> = { port: PORT as Waves, salon: SALON as Waves, cimetiere: CIMETIERE as Waves, bayou: BAYOU as Waves };
+type MapDef = { duration: number; waves: string; ground: string; arena?: number; fog?: Fog; water?: Water };
 
 export type MapId = keyof typeof MAPS;
 export type CharacterId = keyof typeof CHARACTERS;
@@ -151,6 +157,21 @@ export class Game {
   readonly weapons: OwnedWeapon[] = [];
   readonly passives: { id: PassiveId; level: number }[] = [];
   stats: PlayerStats = playerStats([]);
+  readonly map: MapDef;
+  // Réserves du run (boutique) : relances, bannissements, passer, résurrections.
+  rerolls = 0;
+  banishes = 0;
+  skips = 0;
+  revivals = 0;
+  private readonly banned = new Set<string>();
+  private readonly pool: readonly WeaponId[]; // armes débloquées (succès)
+  private readonly startStats: PlayerStats; // perso + boutique
+  private readonly levelBonus: Readonly<Record<string, number>>; // bonus du perso tous les 10 niveaux
+  // Pour la méta (Game.record) : premier dégât subi, boss tués, évolutions obtenues, ennemis rencontrés (Book).
+  private firstHit = Infinity;
+  private readonly bossesKilled: string[] = [];
+  private readonly evolved: string[] = [];
+  private readonly seen = new Uint8Array(ENEMY_DEFS.length);
   inventoryVersion = 0; // change à chaque gain d'objet : le HUD redessine l'inventaire
   // r : rayon (×2 en élite) ; slow : s de ralentissement ; kx/ky : recul ; mark : explosion à la mort (Poupée) ;
   // t / phase / dx,dy : minuteur, étape et direction figée du déplacement (bond, charge, tirs).
@@ -169,20 +190,27 @@ export class Game {
   private readonly pushX = new Float32Array(GAME.enemyMax); // poussées de séparation du pas
   private readonly pushY = new Float32Array(GAME.enemyMax);
   private readonly director: WaveDirector;
-  private readonly base: { hp: number; magnet: number; armor: number };
+  private readonly base: { hp: number; magnet: number; armor: number; speed: number };
   view = { w: 1280, h: GAME.viewHeight }; // zone visible, en unités monde
   private uid = 1;
   private props = 0; // décors cassables présents
 
-  constructor(mapId: MapId = 'port', charId: CharacterId = 'tatoueur', readonly rng: () => number = Math.random) {
-    const map = MAPS[mapId];
-    this.duration = map.duration;
-    this.director = new WaveDirector(WAVES[map.waves], map.duration);
+  // opts.stats : stats de départ (méta/runStats : perso + boutique) ; opts.weapons : armes débloquées.
+  constructor(readonly mapId: MapId = 'port', readonly charId: CharacterId = 'tatoueur', readonly rng: () => number = Math.random, opts: { stats?: PlayerStats; weapons?: readonly WeaponId[] } = {}) {
+    this.map = MAPS[mapId] as MapDef;
+    this.duration = this.map.duration;
+    this.director = new WaveDirector(WAVES[this.map.waves], this.map.duration);
     const c = CHARACTERS[charId];
-    this.base = { hp: c.hp, magnet: c.magnet, armor: c.armor };
+    this.base = { hp: c.hp, magnet: c.magnet, armor: c.armor, speed: c.speed };
+    this.startStats = opts.stats ?? addStats(BASE_STATS, c.stats);
+    this.levelBonus = c.levelBonus;
+    this.pool = opts.weapons ?? WEAPON_IDS;
+    const s = this.startStats;
+    [this.rerolls, this.banishes, this.skips, this.revivals] = [s.rerolls, s.banishes, s.skips, s.revival];
     this.player = { x: 0, y: 0, px: 0, py: 0, hp: c.hp, maxHp: c.hp, speed: c.speed, magnet: c.magnet, armor: c.armor, radius: c.radius, iframes: 0, slow: 0, faceX: 1, faceY: 0, faceH: 1 };
     this.grid = this.makeGrid();
     this.gain('weapon', c.weapon, 1);
+    this.player.hp = this.player.maxHp; // le bonus de PV du départ est plein
   }
 
   // Zone visible (unités monde) : anneau d'apparition, distance de repositionnement, taille de la grille.
@@ -214,7 +242,14 @@ export class Game {
     this.collectGems();
     this.collectPickups();
     this.ageFx();
-    if (this.player.hp <= 0) this.over = true;
+    const p = this.player;
+    if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + this.stats.recovery * STEP);
+    else if (this.revivals > 0 && !this.stress) {
+      // Résurrection (boutique) : une fois, avec une partie des PV et un temps d'invulnérabilité.
+      this.revivals--;
+      p.hp = p.maxHp * GAME.revival.hp;
+      p.iframes = GAME.revival.iframes;
+    } else this.over = true;
   }
 
   private movePlayer(input: Input) {
@@ -222,10 +257,11 @@ export class Game {
     p.px = p.x;
     p.py = p.y;
     p.iframes = Math.max(0, p.iframes - STEP);
-    const sp = p.speed * (p.slow > 0 ? GAME.playerSlow : 1); // dans une traînée d'encre
+    const w = this.map.water;
+    const sp = p.speed * (p.slow > 0 ? GAME.playerSlow : 1) * (w && inWater(w, p.x, p.y) ? w.slow : 1); // traînée d'encre, eau du Bayou
     p.slow = Math.max(0, p.slow - STEP);
-    p.x += input.moveX * sp * STEP;
-    p.y += input.moveY * sp * STEP;
+    p.x = this.clampArena(p.x + input.moveX * sp * STEP);
+    p.y = this.clampArena(p.y + input.moveY * sp * STEP);
     const len = Math.hypot(input.moveX, input.moveY);
     if (len > 0.05) {
       p.faceX = input.moveX / len; // le Dermographe tire dans la direction du mouvement
@@ -239,7 +275,13 @@ export class Game {
     return Math.hypot(this.view.w, this.view.h) / 2 + GAME.spawnMargin;
   }
   private ring(angle: number, r = this.ringRadius()) {
-    return { x: this.player.x + Math.cos(angle) * r, y: this.player.y + Math.sin(angle) * r };
+    return { x: this.clampArena(this.player.x + Math.cos(angle) * r), y: this.clampArena(this.player.y + Math.sin(angle) * r) };
+  }
+
+  // Salon : arène fermée, carré de demi-côté `arena` autour de l'origine. Ailleurs : carte infinie.
+  private clampArena(v: number) {
+    const a = this.map.arena;
+    return a ? Math.max(-a, Math.min(a, v)) : v;
   }
 
   // Apparitions : le directeur de vagues (data/waves), ou en mode stress un nombre fixe de crânes.
@@ -318,6 +360,7 @@ export class Game {
     e.r[i] = def.radius * (elite ? GAME.elite.scale : 1);
     e.elite[i] = +elite;
     e.type[i] = type;
+    this.seen[type] = 1;
     e.uid[i] = this.uid = (this.uid % 0xffffff) + 1; // exact en Float32 jusqu'à 2^24
     e.dead[i] = e.slow[i] = e.kx[i] = e.ky[i] = e.mark[i] = e.phase[i] = e.psnT[i] = e.charm[i] = 0;
     e.t[i] = this.rng() * (def.every ?? def.rest ?? 1); // déphasés : pas tous les tirs au même instant
@@ -456,8 +499,8 @@ export class Game {
       const slowed = e.slow[i] > 0;
       if (slowed) e.slow[i] -= STEP;
       const v = sp * STEP * (slowed ? GAME.slowFactor : 1);
-      e.x[i] += ux * v + e.kx[i] * STEP;
-      e.y[i] += uy * v + e.ky[i] * STEP;
+      e.x[i] = this.clampArena(e.x[i] + ux * v + e.kx[i] * STEP);
+      e.y[i] = this.clampArena(e.y[i] + uy * v + e.ky[i] * STEP);
       e.kx[i] *= decay; // recul (Boulet, Chaîne…) qui s'amortit
       e.ky[i] *= decay;
     }
@@ -604,6 +647,7 @@ export class Game {
 
   private hurt(damage: number) {
     const p = this.player;
+    this.firstHit = Math.min(this.firstHit, this.time);
     p.hp -= Math.max(1, damage - p.armor);
     p.iframes = GAME.iframes;
   }
@@ -880,6 +924,7 @@ export class Game {
         this.kills++;
         if (def.xp) this.dropGem(e.x[i], e.y[i], def.xp * (e.elite[i] ? GAME.elite.xp : 1));
         if (e.type[i] === REAPER) this.reaperKills++;
+        if (isBoss(e.type[i]) && !this.bossesKilled.includes(ENEMY_IDS[e.type[i]])) this.bossesKilled.push(ENEMY_IDS[e.type[i]]);
         else if (e.elite[i] || isBoss(e.type[i])) this.dropPickup(P_CHEST, e.x[i], e.y[i]);
       }
       this.removeEnemy(i);
@@ -997,6 +1042,7 @@ export class Game {
     const w = this.weapons.find((o) => o.id === EVOLUTIONS[id].weapon);
     if (!w) return;
     this.killShots(w.wi);
+    if (!this.evolved.includes(id)) this.evolved.push(id);
     Object.assign(w, { id, wi: GEAR_IDS.indexOf(id), kind: weaponKind(id), level: 1, cool: 0, burst: 0, burstCool: 0 });
     this.refresh();
   }
@@ -1013,6 +1059,7 @@ export class Game {
       this.level++;
       this.pendingLevels++;
       this.xpNext = xpRequired(this.level);
+      if (this.level % 10 === 0) this.refresh(); // palier du perso
     }
   }
 
@@ -1022,13 +1069,40 @@ export class Game {
     return drawChoices(
       [
         // Une arme qui a évolué ne revient pas dans les propositions.
-        { kind: 'weapon', owned: this.weapons, pool: WEAPON_IDS.filter((id) => !this.weapons.some((w) => isEvolution(w.id) && EVOLUTIONS[w.id].weapon === id)), slots: lu.weaponSlots },
+        { kind: 'weapon', owned: this.weapons, pool: this.pool.filter((id) => !this.weapons.some((w) => isEvolution(w.id) && EVOLUTIONS[w.id].weapon === id)), slots: lu.weaponSlots },
         { kind: 'passive', owned: this.passives, pool: PASSIVE_IDS, slots: lu.passiveSlots },
       ],
       maxLevel,
       lu.choices,
       this.rng,
+      (id) => this.banned.has(id),
     );
+  }
+
+  // Level up : bannir un choix le retire du run (spec §4). Vrai si la réserve le permettait.
+  banish(c: Choice): boolean {
+    if (this.banishes <= 0 || (c.kind !== 'weapon' && c.kind !== 'passive')) return false;
+    this.banishes--;
+    this.banned.add(c.id);
+    return true;
+  }
+  useReroll(): boolean {
+    if (this.rerolls <= 0) return false;
+    this.rerolls--;
+    return true;
+  }
+  skip(): boolean {
+    if (this.skips <= 0 || !this.pendingLevels) return false;
+    this.skips--;
+    this.pendingLevels--;
+    return true;
+  }
+
+  // Bilan du run pour la méta (spec §10).
+  record(): RunRecord {
+    const seen = [...this.weapons.map((w) => `w:${w.id}`), ...this.evolved.map((id) => `w:${EVOLUTIONS[id as EvolutionId].weapon}`), ...this.passives.map((p) => `p:${p.id}`)];
+    this.seen.forEach((v, k) => v && seen.push(`e:${ENEMY_IDS[k]}`));
+    return { map: this.mapId, time: this.time, level: this.level, kills: this.kills, gold: this.gold, greed: this.stats.greed, firstHit: Math.min(this.firstHit, this.time), bosses: [...this.bossesKilled], evolutions: [...this.evolved], seen };
   }
 
   choose(c: Choice) {
@@ -1058,13 +1132,14 @@ export class Game {
 
   // Bonus du joueur et stats de toutes les armes recalculés après un gain.
   private refresh() {
-    this.stats = playerStats(this.passives);
+    this.stats = playerStats(this.passives, addStats(this.startStats, this.levelBonus, Math.floor(this.level / 10)));
     const pl = this.player;
     const maxHp = this.base.hp * this.stats.maxHp;
     pl.hp += Math.max(0, maxHp - pl.maxHp); // le Cœur sacré donne aussi les PV gagnés
     pl.maxHp = maxHp;
     pl.magnet = this.base.magnet * this.stats.magnet;
     pl.armor = this.base.armor + this.stats.armor;
+    pl.speed = this.base.speed * this.stats.move;
     this.byWi.fill(undefined);
     for (const w of this.weapons) {
       w.s = effective(w.id, w.level, this.stats);

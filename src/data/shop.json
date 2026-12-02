@@ -1,0 +1,18 @@
+{
+  "degats": { "stat": "might", "value": 0.05, "ranks": 5, "price": 150 },
+  "pv": { "stat": "maxHp", "value": 0.1, "ranks": 3, "price": 150 },
+  "armure": { "stat": "armor", "value": 1, "ranks": 3, "price": 300 },
+  "recuperation": { "stat": "recovery", "value": 0.1, "ranks": 5, "price": 150 },
+  "vitesse": { "stat": "move", "value": 0.05, "ranks": 2, "price": 200 },
+  "aimant": { "stat": "magnet", "value": 0.1, "ranks": 2, "price": 150 },
+  "chance": { "stat": "crit", "value": 0.03, "ranks": 3, "price": 300 },
+  "croissance": { "stat": "growth", "value": 0.03, "ranks": 5, "price": 450 },
+  "cupidite": { "stat": "greed", "value": 0.1, "ranks": 5, "price": 300 },
+  "duree": { "stat": "duration", "value": 0.1, "ranks": 2, "price": 300 },
+  "zone": { "stat": "area", "value": 0.05, "ranks": 2, "price": 300 },
+  "cadence": { "stat": "cooldown", "value": -0.03, "ranks": 2, "price": 450 },
+  "relances": { "stat": "rerolls", "value": 1, "ranks": 5, "price": 200 },
+  "bannissements": { "stat": "banishes", "value": 1, "ranks": 3, "price": 300 },
+  "passer": { "stat": "skips", "value": 1, "ranks": 3, "price": 100 },
+  "resurrection": { "stat": "revival", "value": 1, "ranks": 1, "price": 3000 }
+}

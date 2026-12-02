@@ -17,11 +17,12 @@ export interface Group {
 
 // level = niveau atteint si choisi (1 = nouveau). Niveaux à monter + nouveautés tant qu'il reste des places, tirés au
 // hasard sans doublon. Rien à proposer : Soin ou Pièces d'or.
-export function drawChoices(groups: readonly Group[], maxLevel: (id: string) => number, count: number, rng: () => number): Choice[] {
+// banned : objets bannis du run, jamais proposés.
+export function drawChoices(groups: readonly Group[], maxLevel: (id: string) => number, count: number, rng: () => number, banned: (id: string) => boolean = () => false): Choice[] {
   const c: Choice[] = [];
   for (const g of groups) {
-    for (const o of g.owned) if (o.level < maxLevel(o.id)) c.push({ kind: g.kind, id: o.id, level: o.level + 1 });
-    if (g.owned.length < g.slots) for (const id of g.pool) if (!g.owned.some((o) => o.id === id)) c.push({ kind: g.kind, id, level: 1 });
+    for (const o of g.owned) if (o.level < maxLevel(o.id) && !banned(o.id)) c.push({ kind: g.kind, id: o.id, level: o.level + 1 });
+    if (g.owned.length < g.slots) for (const id of g.pool) if (!banned(id) && !g.owned.some((o) => o.id === id)) c.push({ kind: g.kind, id, level: 1 });
   }
   if (!c.length) return [{ kind: 'heal' }, { kind: 'gold' }];
   for (let i = c.length - 1; i > 0; i--) {

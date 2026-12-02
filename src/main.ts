@@ -1,14 +1,15 @@
-import { Application } from 'pixi.js';
+import { Application, Sprite } from 'pixi.js';
 import GAME from './data/game.json';
-import { ENEMY_IDS, Game, type Input, STEP } from './game/Game';
+import { type CharacterId, ENEMY_IDS, Game, type Input, type MapId, STEP } from './game/Game';
 import type { Choice } from './game/levelup';
-import { ACT_BACK, ACT_DOWN, ACT_FULL, ACT_LEFT, ACT_OK, ACT_PAUSE, ACT_RIGHT, ACT_UP, Pad } from './input/Gamepad';
+import { allowedWeapons, applyRun, runStats } from './game/meta';
+import { ACT_BACK, ACT_BAN, ACT_DOWN, ACT_FULL, ACT_LEFT, ACT_OK, ACT_PAUSE, ACT_REROLL, ACT_RIGHT, ACT_UP, Pad } from './input/Gamepad';
 import { TouchControls } from './input/TouchControls';
 import { Hud } from './render/Hud';
 import { Scene } from './render/Scene';
 import { QUALITY, settings } from './settings';
 import { connectHub } from './storage/hub';
-import { loadSave, writeSave } from './storage/save';
+import { loadSave, meta, writeSave } from './storage/save';
 import { Menu, toggleFullscreen } from './ui/Menu';
 
 const app = new Application();
@@ -28,6 +29,16 @@ const hud = new Hud(app, scene.tex);
 const input: Input = { moveX: 0, moveY: 0 };
 let game = new Game();
 let choices: Choice[] = [];
+let character: CharacterId = 'marin';
+let mapId: MapId = 'port';
+let runOpen = false; // run en cours dont le bilan n'est pas encore versé à la méta
+
+// Sprites de l'atlas en images pour les menus (Book, choix du perso), extraits à la demande puis gardés.
+const icons = new Map<string, string>();
+function icon(key: string) {
+  if (!icons.has(key)) icons.set(key, scene.tex[key] ? (app.renderer.extract.canvas(new Sprite(scene.tex[key])) as HTMLCanvasElement).toDataURL() : '');
+  return icons.get(key)!;
+}
 
 // menu : écrans titre / réglages / aide. levelup et over : le run est figé, un écran attend le joueur.
 type State = 'menu' | 'playing' | 'paused' | 'levelup' | 'chest' | 'over';
@@ -35,26 +46,42 @@ let state: State = 'menu';
 
 const menu = new Menu(
   {
-    play: startRun,
+    start(c, m) {
+      character = c as CharacterId;
+      mapId = m as MapId;
+      startRun();
+    },
     pause,
     resume,
-    restart: startRun,
-    quit: toTitle,
+    restart() {
+      endRun();
+      startRun();
+    },
+    quit() {
+      endRun();
+      toTitle();
+    },
     settingsChanged: writeSave,
+    metaChanged: writeSave,
     choose,
     chestDone,
+    reroll,
+    banish,
+    skip,
   },
   pad,
+  icon,
 );
 showRun(false);
 menu.show('title');
 
 function showRun(v: boolean) {
-  scene.world.visible = hud.visible = v;
+  scene.visible = hud.visible = v;
 }
 
 function startRun() {
-  game = new Game();
+  game = new Game(mapId, character, Math.random, { stats: runStats(meta, character), weapons: allowedWeapons(meta) });
+  runOpen = true;
   game.stress = STRESS;
   scene.snap(game);
   controls.reset();
@@ -91,7 +118,20 @@ function levelUp() {
   state = 'levelup';
   menu.inGame = false;
   choices = game.choices();
-  menu.show('levelup', { levelUp: { choices, stats: game.stats, player: game.player, owned: [...game.weapons, ...game.passives] } });
+  menu.show('levelup', { levelUp: { choices, stats: game.stats, player: game.player, owned: [...game.weapons, ...game.passives], rerolls: game.rerolls, banishes: game.banishes, skips: game.skips } });
+}
+
+// Réserves du level up (boutique) : relancer, bannir une carte, passer.
+function reroll() {
+  if (state === 'levelup' && game.useReroll()) levelUp();
+}
+function banish(i: number) {
+  if (state === 'levelup' && choices[i] && game.banish(choices[i])) levelUp();
+}
+function skip() {
+  if (state !== 'levelup' || !game.skip()) return;
+  if (game.pendingLevels) levelUp();
+  else resume();
 }
 
 function choose(i: number) {
@@ -115,10 +155,21 @@ function chestDone() {
   else resume();
 }
 
+// Bilan versé à la méta une seule fois par run (mort, abandon ou relance) puis sauvegardé.
+function endRun() {
+  if (!runOpen) return { doublons: 0, unlocked: [] as string[] };
+  runOpen = false;
+  const r = applyRun(meta, game.record());
+  Object.assign(meta, r.meta);
+  writeSave();
+  return r;
+}
+
 function gameOver() {
   state = 'over';
   menu.inGame = false;
-  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills, victory: game.victory, reaperKills: game.reaperKills } });
+  const r = endRun();
+  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills, victory: game.victory, reaperKills: game.reaperKills, doublons: r.doublons, unlocked: r.unlocked } });
 }
 
 // Retour (B de la manette, Échap) : pause en jeu, reprise en pause, retour au titre ailleurs. Rien pendant un level up.
@@ -150,6 +201,8 @@ app.ticker.add((tk) => {
   else if (state !== 'playing' && pad.shoulder) menu.tab(pad.shoulder);
   else if (state !== 'playing' && pad.pressed) {
     if (pad.hit(ACT_BACK)) back();
+    else if (state === 'levelup' && pad.hit(ACT_REROLL)) reroll();
+    else if (state === 'levelup' && pad.hit(ACT_BAN)) menu.toggleBan();
     else menu.nav(+pad.hit(ACT_DOWN) - +pad.hit(ACT_UP), +pad.hit(ACT_RIGHT) - +pad.hit(ACT_LEFT), pad.hit(ACT_OK));
   }
   document.body.classList.toggle('pad', pad.active); // cadre de sélection des menus
@@ -188,5 +241,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Debug (dev seulement, retiré du build) : accès au run depuis la console.
-// ff.boss('calavera') : fait venir un boss tout de suite.
-if (import.meta.env.DEV) Object.assign(window, { ff: { get game() { return game; }, startRun, boss: (id: string) => game.spawnBoss(ENEMY_IDS.indexOf(id as (typeof ENEMY_IDS)[number])) } });
+// ff.boss('calavera') : fait venir un boss tout de suite ; ff.meta.doublons = 5000 : de quoi tester la boutique.
+if (import.meta.env.DEV) Object.assign(window, { ff: { get game() { return game; }, meta, menu, startRun, boss: (id: string) => game.spawnBoss(ENEMY_IDS.indexOf(id as (typeof ENEMY_IDS)[number])) } });

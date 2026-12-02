@@ -1,5 +1,27 @@
 # Avancement — FLASH FURY
 
+## Phase 7 — Méta-progression (2026-12-02) ✅
+
+**Fait**
+- **6 persos** (`data/characters.json`) : arme de départ, bonus de la spec §5, petit bonus tous les 10 niveaux (`levelBonus`). Le Marin et la Pin-up sont dispos, les 4 autres se débloquent par succès. Écran « Ton perso » puis « Ta map ».
+- **4 maps** (`data/maps.json` + `data/waves/<map>.json`) avec leur boss : Port (Kraken), Salon (Tatoueur fou, arène fermée et plus dense), Cimetière (Calavera, la brume tombe par vagues), Bayou (Baron, mares d'eau profonde qui ralentissent, placées par hachage : rien à stocker). Logique pure dans `game/mapfx.ts`.
+- **Doublons** : or ramassé + bonus de temps et de kills (`game.json` → `meta`), × Cupidité, versés à la fin du run (mort, abandon ou relance).
+- **Boutique** (`data/shop.json`) : les 16 upgrades de la spec §10, rangs à prix ×1,5, **remboursement** total. Relances, Bannir et Passer sont utilisables au level up (boutons, X / Y à la manette) ; Résurrection relève une fois avec la moitié des PV.
+- **24 succès** (`data/achievements.json`) : survie par map, boss, niveaux, kills cumulés, évolutions, aucun dégât pendant 5 min. Chacun débloque un perso, une map, une arme (5 armes verrouillées au départ) ou un rang de boutique. C'est la seule source des déblocages.
+- **Book** : armes et évolutions, passifs, ennemis, boss ; non rencontré = silhouette noire. Onglets LB / RB.
+- **Sauvegarde v2** (`storage/schema.ts`) : doublons, boutique, succès, stats cumulées, Book, meilleur temps par map, `updatedAt`. Migration depuis la v1 (réglages gardés), lecture défensive champ par champ (ids inconnus ignorés, rangs bornés). Logique pure dans `game/meta.ts`.
+- Fin de run : doublons gagnés et nouveaux succès. Titre : Jouer, Boutique, Book, Succès, Réglages, Aide, et le solde de doublons.
+- Tous les nouveaux écrans se pilotent à la manette (boutons, navigation spatiale, onglets).
+- Tests : fin de run, succès, déblocages, boutique, réserves du run, résurrection, armes verrouillées, bilan du run, paliers, arène, eau, migration et lecture de la sauvegarde. 96 tests.
+
+**Reste / connu**
+- La sauvegarde de la méta reste locale : synchro et fusion avec le hub en phase 7b (`merge.ts`).
+- Tous les persos ont encore le look du Marin, et plusieurs armes ou passifs n'ont pas de sprite (Book, choix du perso) : phase 8.
+- Le décor des maps se limite à une teinte de sol, aux murs, aux mares et à la brume : décor dessiné en phase 8.
+- Équilibrage des prix, des vagues et des bonus : phase 10.
+
+**Tester** : en dev, `ff.meta.doublons = 5000` puis Boutique ; `ff.meta.achievements.push('survive15_port', 'boss_kraken', 'boss_calavera')` puis `ff.menu.show('maps')` pour ouvrir les maps.
+
 ## Phase 6 — Évolutions (2026-12-02) ✅
 
 **Fait**
