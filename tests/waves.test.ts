@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import PORT from '../src/data/waves/port.json';
-import { ENEMY_IDS, Game, H_THORN, PICKUP_KINDS, STEP } from '../src/game/Game';
+import ENEMIES from '../src/data/enemies.json';
+import GAME from '../src/data/game.json';
+import { ENEMY_IDS, Game, H_THORN, H_TRAIL, H_WARN, PICKUP_KINDS, STEP } from '../src/game/Game';
 import { type Spawner, type WaveEvent, WaveDirector, type Waves } from '../src/game/systems/WaveDirector';
 
 const W: Waves = {
@@ -10,12 +12,13 @@ const W: Waves = {
   ],
   events: [{ at: 0.25, type: 'swarm', enemy: 'a', count: 5 }],
   elites: { from: 0.5, every: 0.25, enemies: ['b'] },
+  bosses: [{ at: 0.6, enemy: 'boss', hp: 2 }],
   props: { every: 0.1, max: 2, enemy: 'p' },
 };
 
 // Spawner factice : compte ce que le directeur demande.
 function fake() {
-  const log = { spawned: [] as string[], elites: [] as string[], events: [] as WaveEvent[], props: 0 };
+  const log = { spawned: [] as string[], elites: [] as string[], events: [] as WaveEvent[], props: 0, bosses: [] as string[] };
   const s: Spawner = {
     get alive() {
       return log.spawned.length;
@@ -27,6 +30,7 @@ function fake() {
       if (enemy === 'p') log.props++;
       else (elite ? log.elites : log.spawned).push(enemy);
     },
+    boss: (enemy, hp) => log.bosses.push(`${enemy}×${hp}`),
     event: (ev) => log.events.push(ev),
   };
   return { s, log };
@@ -61,9 +65,10 @@ describe('WaveDirector (spec §9)', () => {
     expect(log.events).toHaveLength(1);
     expect(log.elites).toEqual(['b', 'b']); // à 50 et 75 %
     expect(log.props).toBe(2);
+    expect(log.bosses).toEqual(['boss×2']);
   });
   it('les vagues du Port ne nomment que des ennemis qui existent', () => {
-    const names = [...PORT.segments.flatMap((s) => s.enemies), ...PORT.events.map((e) => e.enemy), ...PORT.elites.enemies, PORT.props.enemy];
+    const names = [...PORT.segments.flatMap((s) => s.enemies), ...PORT.events.map((e) => e.enemy), ...PORT.elites.enemies, ...PORT.bosses.map((b) => b.enemy), PORT.props.enemy];
     for (const n of names) expect(ENEMY_IDS).toContain(n);
   });
 });
@@ -146,5 +151,107 @@ describe('bestiaire, élites, coffres et objets (spec §4, §8)', () => {
     g.usePickup('bomb');
     steps(g, STEP);
     expect(g.kills).toBe(1);
+  });
+});
+
+describe('boss et Faucheuse (spec §4, §8)', () => {
+  const type = (id: string) => ENEMY_IDS.indexOf(id as (typeof ENEMY_IDS)[number]);
+  const bare = () => {
+    const g = new Game('port', 'tatoueur', () => 0.5);
+    g.weapons.length = 0;
+    g.stress = 0;
+    g.setView(1280, 720);
+    return g;
+  };
+  const steps = (g: Game, s: number) => {
+    for (let i = 0; i < s / STEP; i++) g.update({ moveX: 0, moveY: 0 });
+  };
+  const ready = (g: Game, id: string, x = 300) => {
+    const i = g.spawnEnemy(type(id), x, 0);
+    g.enemies.f.t[i] = 99; // attaque au pas suivant
+    return i;
+  };
+  const count = (g: Game, kind: number) => Array.from(g.hazards.f.kind.subarray(0, g.hazards.count)).filter((k) => k === kind).length;
+
+  it('le Kraken annonce sa frappe 1 s avant : rien pendant l’avertissement, des dégâts ensuite', () => {
+    const g = bare();
+    ready(g, 'kraken', 600);
+    steps(g, STEP);
+    expect(count(g, H_WARN)).toBe(3);
+    expect(g.hazards.f.x[0]).toBe(0); // la première vise le joueur
+    steps(g, 0.9);
+    expect(g.player.hp).toBe(g.player.maxHp);
+    steps(g, 0.2);
+    expect(g.player.hp).toBeLessThan(g.player.maxHp);
+  });
+  it('le Tatoueur fou : éventail d’épines, puis invocation', () => {
+    const g = bare();
+    ready(g, 'madtattoo', 400);
+    steps(g, 1.05);
+    expect(count(g, H_THORN)).toBe(9);
+    g.enemies.f.t[0] = 99;
+    steps(g, 1.05);
+    const daggers = Array.from(g.enemies.f.type.subarray(0, g.enemies.count)).filter((t) => t === type('dagger'));
+    expect(daggers).toHaveLength(6); // les vagues continuent à côté : on ne compte que les invoqués
+  });
+  it('la Calavera se téléporte et laisse une tombe qui crache des crânes', () => {
+    const g = bare();
+    g.player.iframes = 1e9;
+    ready(g, 'calavera', 600);
+    steps(g, 1.05);
+    expect(g.enemies.f.x[0]).not.toBe(600);
+    const tomb = Array.from(g.enemies.f.type.subarray(0, g.enemies.count)).indexOf(type('tomb'));
+    expect(tomb).toBeGreaterThan(0);
+    g.enemies.f.t[tomb] = 99;
+    steps(g, STEP);
+    expect(Array.from(g.enemies.f.type.subarray(0, g.enemies.count))).toContain(type('skull'));
+  });
+  it('le Baron laisse des zones de malédiction qui ralentissent', () => {
+    const g = bare();
+    g.player.iframes = 1e9;
+    ready(g, 'baron', 600);
+    steps(g, 1.05);
+    expect(count(g, H_TRAIL)).toBe(8);
+    expect(g.player.slow).toBeGreaterThan(0);
+  });
+  it('un boss ne recule pas, survit au Flash et lâche un coffre', () => {
+    const g = bare();
+    const i = g.spawnEnemy(type('kraken'), 200, 0);
+    g.hit(i, 0, 1, 0, 500);
+    expect(g.enemies.f.kx[i]).toBe(0);
+    g.usePickup('bomb');
+    steps(g, STEP);
+    expect(g.enemies.count).toBe(1);
+    g.enemies.f.dead[0] = 1;
+    steps(g, STEP);
+    expect(PICKUP_KINDS[g.pickups.f.kind[0]]).toBe('chest');
+  });
+  it('le 2e passage du Kraken est renforcé (×2 PV)', () => {
+    const g = bare();
+    const i = g.spawnBoss(type('kraken'), 2);
+    expect(g.enemies.f.hp[i]).toBe(ENEMIES.kraken.hp * 2);
+    expect(g.bossIndex()).toBe(i);
+  });
+  it('fin du chrono : victoire, terrain vidé, la Faucheuse tue en un coup ; une nouvelle, plus forte, chaque minute', () => {
+    const g = bare();
+    g.spawnEnemy(type('skull'), 300, 0);
+    g.time = g.duration - STEP / 2;
+    steps(g, STEP);
+    expect(g.victory).toBe(true);
+    expect(g.enemies.count).toBe(1);
+    expect(g.enemies.f.type[0]).toBe(type('reaper'));
+    const hp = g.enemies.f.hp[0];
+    g.enemies.f.x[0] = g.enemies.f.px[0] = 2; // au contact
+    g.enemies.f.y[0] = 0;
+    g.player.hp = 1e4;
+    steps(g, STEP);
+    expect(g.over).toBe(true);
+    const h = bare();
+    h.time = h.duration;
+    h.player.iframes = 1e9;
+    h.enemies.f.hp.fill(0);
+    steps(h, GAME.reaper.every + 0.1);
+    expect(h.enemies.count).toBe(2);
+    expect(h.enemies.f.hpMax[1]).toBe(hp * (1 + GAME.reaper.hpGrowth));
   });
 });

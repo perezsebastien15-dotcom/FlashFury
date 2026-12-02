@@ -16,5 +16,9 @@
     { "at": 0.9, "type": "swarm", "enemy": "bat", "count": 200 }
   ],
   "elites": { "from": 0.5, "every": 0.075, "enemies": ["snake", "panther", "demon"] },
+  "bosses": [
+    { "at": 0.5, "enemy": "kraken", "hp": 1 },
+    { "at": 0.75, "enemy": "kraken", "hp": 2 }
+  ],
   "props": { "every": 0.025, "max": 3, "enemy": "brazier" }
 }

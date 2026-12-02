@@ -1,5 +1,29 @@
 # Avancement — FLASH FURY
 
+## Phase 5 — Boss et Faucheuse (2026-12-02) ✅
+
+**Fait**
+- Les 4 boss de la spec §8 (`data/enemies.json`, déplacement `boss`), chacun avec 2 attaques jouées tour à tour, **toujours annoncées** par une zone rouge qui clignote 1 s avant le coup :
+  - Le Kraken (Port) : tentacules qui frappent 3 zones autour du joueur, puis 6.
+  - Le Tatoueur fou (Salon) : éventail de 9 aiguilles, puis invoque 6 poignards ailés.
+  - La Calavera (Cimetière) : se téléporte sur une zone signalée et y frappe, laisse une tombe qui crache des crânes ; éventail d'épines en cercle.
+  - Le Baron du Bayou (Bayou) : pluie de 8 poupées qui laissent des zones ralentissantes, puis une grande zone de malédiction.
+- Attaques décrites dans les données (frappe, éventail, invocation, téléportation) : ajouter ou régler un boss ne touche pas au code.
+- Boss dans `data/waves/port.json` (`bosses`) : Kraken à 50 % du chrono, version renforcée (×2 PV) à 75 %. Les trois autres sont prêts pour leurs maps (phase 7).
+- Un boss ne recule pas, n'est pas bousculé par la foule, résiste au Flash et lâche un coffre.
+- Barre de PV du boss en haut, dans une banderole à son nom.
+- **Fin du chrono** (durée lue dans `maps.json`) : victoire, le terrain se vide et la Faucheuse arrive (tue en un coup). Défi caché : elle a 655 350 PV ; tuée, une nouvelle plus forte revient chaque minute (`game.json` → `reaper`). L'écran de fin dit « VICTOIRE ! » et compte les Faucheuses vaincues.
+- Tests : directeur (boss à son heure), chaque boss (avertissement puis dégâts, éventail, invocation, téléportation + tombe, zones du Baron), boss insensible au recul et au Flash, coffre, passage renforcé, victoire et Faucheuses successives. 52 tests.
+
+**Perf mesurée** (Chrome sur PC, dev) : 166 fps (écran haute fréquence) à 16:00 avec 418 ennemis et les deux Kraken.
+
+**Reste / connu**
+- Pas de hit-stop ni de screen shake sur les boss (juice, phase 8). Sprites provisoires (phase 8).
+- Le coffre de boss ne donne pas encore d'évolution en priorité (phase 6).
+- Stats des boss à équilibrer (phase 10).
+
+**Tester** : en dev, `ff.boss('kraken')` (ou `madtattoo`, `calavera`, `baron`, `reaper`) fait venir un boss ; `ff.game.time = ff.game.duration - 5` pour voir la fin du chrono.
+
 ## Phase 4 — Ennemis et vagues (2026-11-30) ✅
 
 **Fait**

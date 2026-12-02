@@ -1,7 +1,7 @@
 import { type Application, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
 import GAME from '../data/game.json';
 import WEAPONS from '../data/weapons.json';
-import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_TRAIL, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS, WEAPON_IDS } from '../game/Game';
+import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS, WEAPON_IDS } from '../game/Game';
 import { buildAtlas, paperTile } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
@@ -135,7 +135,7 @@ export class Scene {
     });
     const hz = game.hazards.f;
     this.thorns.sync(game.hazards.count, (p, i) => {
-      if (hz.kind[i] === H_TRAIL) return false;
+      if (hz.kind[i] !== H_THORN) return false;
       p.x = L(hz.px[i], hz.x[i]);
       p.y = L(hz.py[i], hz.y[i]);
       p.rotation = Math.atan2(hz.vy[i], hz.vx[i]);
@@ -147,17 +147,19 @@ export class Scene {
       p.y = L(f.py[i], f.y[i]);
       p.texture = this.shotTex[f.weapon[i]];
     };
-    // Une couche, deux pools : d'abord les zones des armes, puis les traînées d'encre ennemies.
+    // Une couche, deux pools : d'abord les zones des armes, puis les traînées d'encre et les avertissements de boss.
     const np = game.projectiles.count;
     this.ground.sync(np + game.hazards.count, (p, i) => {
       if (i >= np) {
         const h = i - np;
-        if (hz.kind[h] !== H_TRAIL) return false;
+        if (hz.kind[h] === H_THORN) return false;
+        const warn = hz.kind[h] === H_WARN;
         p.x = hz.x[h];
         p.y = hz.y[h];
-        p.texture = this.tex.trail;
+        p.texture = warn ? this.tex.warn : this.tex.trail;
         p.scaleX = p.scaleY = (2 * hz.radius[h]) / 64;
-        p.alpha = Math.min(1, hz.life[h]);
+        // Avertissement : de plus en plus net à l'approche du coup, et il clignote.
+        p.alpha = warn ? (0.35 + 0.65 * (1 - hz.life[h] / hz.max[h])) * (Math.floor(hz.life[h] * 8) % 2 ? 0.7 : 1) : Math.min(1, hz.life[h]);
         return;
       }
       if (!onGround(i)) return false;

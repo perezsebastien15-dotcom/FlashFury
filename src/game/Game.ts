@@ -33,15 +33,41 @@ export interface EnemyDef {
   leapSpeed?: number;
   trailLife?: number;
   trailRadius?: number;
+  spawn?: string; // générateur (tombe) : ennemi lâché toutes les `every` s
+  boss?: { every: number; attacks: BossAttack[] }; // attaques jouées tour à tour, toutes les `every` s
+}
+
+// Attaque de boss (spec §8) : toujours annoncée par une zone d'avertissement de `warn` s, puis résolue à cet endroit.
+// strike : frappe la zone (autour du joueur, à `spread` près), laisse une traînée de `trail` s ; fan : éventail
+// d'épines sur `angle` rad vers le joueur ; summon : `count` ennemis autour du boss ; teleport : le boss saute sur la
+// zone, frappe et laisse `enemy` derrière lui.
+export interface BossAttack {
+  type: 'strike' | 'fan' | 'summon' | 'teleport';
+  warn: number;
+  radius: number;
+  damage?: number;
+  count?: number;
+  spread?: number;
+  angle?: number;
+  speed?: number;
+  enemy?: string;
+  trail?: number;
 }
 export const ENEMY_IDS = Object.keys(ENEMIES) as (keyof typeof ENEMIES)[];
-export const ENEMY_DEFS: EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id]);
-const MOVES = ['chase', 'zigzag', 'turret', 'pounce', 'charge', 'trail', 'prop'] as const;
+export const ENEMY_DEFS: EnemyDef[] = ENEMY_IDS.map((id) => ENEMIES[id] as EnemyDef);
+const MOVES = ['chase', 'zigzag', 'turret', 'pounce', 'charge', 'trail', 'prop', 'spawner', 'boss'] as const;
 // 0 = poursuite simple (cas par défaut)
-const [M_ZIGZAG, M_TURRET, M_POUNCE, M_CHARGE, M_TRAIL, M_PROP] = [1, 2, 3, 4, 5, 6];
+const [M_ZIGZAG, M_TURRET, M_POUNCE, M_CHARGE, M_TRAIL, M_PROP, M_SPAWNER, M_BOSS] = [1, 2, 3, 4, 5, 6, 7, 8];
 const ENEMY_MOVE = ENEMY_DEFS.map((d) => MOVES.indexOf(d.move as (typeof MOVES)[number]));
-export const MAX_ENEMY_RADIUS = Math.max(...ENEMY_DEFS.map((d) => d.radius)) * GAME.elite.scale;
+const enemyType = (id: string) => ENEMY_IDS.indexOf(id as (typeof ENEMY_IDS)[number]);
+// Un boss n'est jamais élite : sa taille est celle de sa fiche.
+export const MAX_ENEMY_RADIUS = Math.max(...ENEMY_DEFS.map((d) => d.radius * (d.move === 'boss' ? 1 : GAME.elite.scale)));
 export const isProp = (type: number) => ENEMY_MOVE[type] === M_PROP;
+export const isBoss = (type: number) => ENEMY_MOVE[type] === M_BOSS;
+// Toutes les attaques de boss à plat : un danger d'avertissement garde l'index de la sienne (champ arg).
+const REAPER = enemyType(GAME.reaper.enemy);
+const ATTACKS: BossAttack[] = [];
+const BOSS_ATTACKS = ENEMY_DEFS.map((d) => (d.boss?.attacks ?? []).map((a) => ATTACKS.push(a) - 1));
 export { WEAPON_IDS };
 
 const WAVES: Record<string, Waves> = { port: PORT as Waves };
@@ -62,6 +88,7 @@ export const FOREVER = 1e9; // durée de vie des projectiles permanents (Rose, B
 // Dangers lâchés par les ennemis (pool hazards).
 export const H_THORN = 0; // épine de la Rose carnivore : blesse au contact
 export const H_TRAIL = 1; // traînée d'encre de la Méduse : ralentit
+export const H_WARN = 2; // zone d'avertissement d'une attaque de boss : se résout à la fin de sa vie
 
 // Objets au sol (pool pickups, spec §4).
 export const PICKUP_KINDS = ['chest', 'chicken', 'coin', 'magnet', 'bomb'] as const;
@@ -115,6 +142,10 @@ export class Game {
   kills = 0;
   gold = 0;
   over = false;
+  victory = false; // a tenu jusqu'à la fin du chrono (spec §4) : la Faucheuse est arrivée
+  reaperKills = 0; // défi caché
+  private nextReaper = 0;
+  private reapers = 0;
   stress = 0; // mode stress : nombre d'ennemis maintenu, joueur invulnérable
   readonly weapons: OwnedWeapon[] = [];
   readonly passives: { id: PassiveId; level: number }[] = [];
@@ -122,9 +153,9 @@ export class Game {
   inventoryVersion = 0; // change à chaque gain d'objet : le HUD redessine l'inventaire
   // r : rayon (×2 en élite) ; slow : s de ralentissement ; kx/ky : recul ; mark : explosion à la mort (Poupée) ;
   // t / phase / dx,dy : minuteur, étape et direction figée du déplacement (bond, charge, tirs).
-  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy'] as const);
+  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy', 'hpMax'] as const);
   readonly projectiles = new Pool(GAME.projectileMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'age', 'damage', 'radius', 'pierce', 'lastHit', 'weapon', 'kind', 'knock', 'slow', 'hitCd', 'ang', 'orbit', 'turn', 'range'] as const);
-  readonly hazards = new Pool(GAME.hazardMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'radius', 'damage', 'kind'] as const);
+  readonly hazards = new Pool(GAME.hazardMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'max', 'radius', 'damage', 'kind', 'arg', 'src'] as const);
   readonly gems = new Pool(GAME.gemMax, ['x', 'y', 'px', 'py', 'value', 'pulled'] as const);
   readonly pickups = new Pool(GAME.pickupMax, ['x', 'y', 'kind'] as const);
   readonly fx = new Pool(256, ['x', 'y', 'x2', 'y2', 'life', 'max', 'kind'] as const);
@@ -167,6 +198,7 @@ export class Game {
     if (this.over || this.pendingLevels || this.chestRewards) return;
     this.time += STEP;
     this.movePlayer(input);
+    this.reaper();
     this.spawn();
     this.moveEnemies();
     for (const w of this.weapons) this.tickWeapon(w);
@@ -207,6 +239,7 @@ export class Game {
 
   // Apparitions : le directeur de vagues (data/waves), ou en mode stress un nombre fixe de crânes.
   private spawn() {
+    if (this.victory) return; // il ne reste que la Faucheuse
     if (!this.stress) {
       this.director.step(this.time, STEP, this.spawner, this.rng);
       return;
@@ -227,14 +260,17 @@ export class Game {
     },
     spawn(enemy: string, elite: boolean) {
       const at = this.game.ring(this.game.rng() * Math.PI * 2);
-      this.game.spawnEnemy(ENEMY_IDS.indexOf(enemy as keyof typeof ENEMIES), at.x, at.y, elite);
+      this.game.spawnEnemy(enemyType(enemy), at.x, at.y, elite);
+    },
+    boss(enemy: string, hp: number) {
+      this.game.spawnBoss(enemyType(enemy), hp);
     },
     event: (ev: WaveEvent) => this.waveEvent(ev),
   };
 
   // Événements de vague (spec §8) : ils passent outre le plafond d'ennemis du moment.
   private waveEvent(ev: WaveEvent) {
-    const type = ENEMY_IDS.indexOf(ev.enemy as keyof typeof ENEMIES);
+    const type = enemyType(ev.enemy);
     const R = this.ringRadius();
     const e = this.enemies.f;
     if (ev.type === 'encircle') {
@@ -273,7 +309,7 @@ export class Game {
     const def = ENEMY_DEFS[type];
     e.x[i] = e.px[i] = x;
     e.y[i] = e.py[i] = y;
-    e.hp[i] = def.hp * (elite ? GAME.elite.hp : 1);
+    e.hp[i] = e.hpMax[i] = def.hp * (elite ? GAME.elite.hp : 1);
     e.r[i] = def.radius * (elite ? GAME.elite.scale : 1);
     e.elite[i] = +elite;
     e.type[i] = type;
@@ -284,6 +320,48 @@ export class Game {
     if (isProp(type)) this.props++;
     this.hitCd.fill(0, i * W, i * W + W);
     return i;
+  }
+
+  // Boss à l'anneau d'apparition ; hp multiplie ses PV (passage renforcé, Faucheuses successives).
+  spawnBoss(type: number, hp = 1): number {
+    const at = this.ring(this.rng() * Math.PI * 2);
+    const i = this.spawnEnemy(type, at.x, at.y);
+    if (i >= 0) this.enemies.f.hp[i] = this.enemies.f.hpMax[i] *= hp;
+    return i;
+  }
+
+  // Boss affiché par la barre de PV du HUD : la Faucheuse d'abord, sinon le premier boss vivant ; -1 si aucun.
+  bossIndex() {
+    const e = this.enemies.f;
+    let best = -1;
+    for (let i = 0; i < this.enemies.count; i++) {
+      if (!isBoss(e.type[i]) || e.dead[i]) continue;
+      if (e.type[i] === REAPER) return i;
+      if (best < 0) best = i;
+    }
+    return best;
+  }
+
+  // Fin du chrono (spec §4) : victoire, le terrain se vide et la Faucheuse arrive ; une nouvelle, plus forte, chaque minute.
+  private reaper() {
+    if (this.stress || this.time < this.duration) return;
+    const R = GAME.reaper;
+    if (!this.victory) {
+      this.victory = true;
+      const e = this.enemies.f;
+      for (let i = this.enemies.count - 1; i >= 0; i--) if (!isBoss(e.type[i])) this.removeEnemy(i);
+      this.props = 0;
+      this.nextReaper = this.time;
+    }
+    if (this.time < this.nextReaper) return;
+    this.nextReaper += R.every;
+    this.spawnBoss(REAPER, 1 + R.hpGrowth * this.reapers++);
+  }
+
+  private removeEnemy(i: number) {
+    const l = this.enemies.count - 1;
+    this.hitCd.copyWithin(i * W, l * W, l * W + W); // suit le swap du pool
+    this.enemies.kill(i);
   }
 
   // Direction figée vers le joueur (charge, bond).
@@ -333,7 +411,7 @@ export class Game {
         sp = 0;
         if (e.t[i] >= def.every! && d < def.range!) {
           e.t[i] = 0;
-          this.addHazard(H_THORN, e.x[i], e.y[i], (dx / d) * def.shotSpeed!, (dy / d) * def.shotSpeed!, def.range! / def.shotSpeed!, 6, def.shotDamage!);
+          this.addHazard(H_THORN, e.x[i], e.y[i], (dx / d) * def.shotSpeed!, (dy / d) * def.shotSpeed!, def.range! / def.shotSpeed!, GAME.thornRadius, def.shotDamage!);
         }
       } else if (m === M_POUNCE) {
         // Approche lente, puis bond en ligne droite vers où était le joueur.
@@ -356,6 +434,18 @@ export class Game {
       } else if (m === M_TRAIL && e.t[i] >= def.every!) {
         e.t[i] = 0;
         this.addHazard(H_TRAIL, e.x[i], e.y[i], 0, 0, def.trailLife!, def.trailRadius!, 0);
+      } else if (m === M_SPAWNER) {
+        sp = 0;
+        if (e.t[i] >= def.every!) {
+          e.t[i] = 0;
+          this.spawnEnemy(enemyType(def.spawn!), e.x[i] + (this.rng() - 0.5) * 40, e.y[i] + (this.rng() - 0.5) * 40);
+        }
+      } else if (m === M_BOSS) {
+        const list = BOSS_ATTACKS[type];
+        if (list.length && e.t[i] >= def.boss!.every) {
+          e.t[i] = 0;
+          this.launchAttack(i, list[e.phase[i]++ % list.length]);
+        }
       }
       // Charmé (Baiser rouge) ou dans une flaque : ralenti tant que dure l'effet.
       const slowed = e.slow[i] > 0;
@@ -368,7 +458,7 @@ export class Game {
     }
     // Séparation légère via la grille : chacun s'écarte d'une part du chevauchement, pas de vraie physique.
     // Poussées calculées d'abord, appliquées ensuite : appliquées au fil de la boucle, l'ordre de parcours de la grille
-    // décalait toute la foule vers le haut-gauche du joueur. Les décors ne bougent pas.
+    // décalait toute la foule vers le haut-gauche du joueur. Les décors et les boss ne sont pas bousculés.
     this.grid.reset(p.x, p.y);
     for (let i = 0; i < n; i++) this.grid.insert(i, e.x[i], e.y[i]);
     const sx = this.pushX;
@@ -396,17 +486,20 @@ export class Game {
       }
     }
     for (let i = 0; i < n; i++) {
-      if (isProp(e.type[i])) continue;
+      if (isProp(e.type[i]) || isBoss(e.type[i])) continue;
       e.x[i] += sx[i];
       e.y[i] += sy[i];
     }
   }
 
-  private addHazard(kind: number, x: number, y: number, vx: number, vy: number, life: number, radius: number, damage: number) {
+  private addHazard(kind: number, x: number, y: number, vx: number, vy: number, life: number, radius: number, damage: number): number {
     const i = this.hazards.add();
-    if (i < 0) return;
+    if (i < 0) return -1;
     const h = this.hazards.f;
     h.kind[i] = kind;
+    h.max[i] = life;
+    h.arg[i] = -1;
+    h.src[i] = 0;
     h.x[i] = h.px[i] = x;
     h.y[i] = h.py[i] = y;
     h.vx[i] = vx;
@@ -414,9 +507,74 @@ export class Game {
     h.life[i] = life;
     h.radius[i] = radius;
     h.damage[i] = damage;
+    return i;
   }
 
-  // Épines : avancent et blessent au contact ; traînées : ralentissent le joueur tant qu'il est dedans.
+  // Lance l'attaque a du boss i : seulement ses zones d'avertissement, la suite à leur expiration (resolveAttack).
+  private launchAttack(i: number, a: number) {
+    const atk = ATTACKS[a];
+    const p = this.player;
+    const e = this.enemies.f;
+    const warn = (x: number, y: number) => {
+      const h = this.addHazard(H_WARN, x, y, 0, 0, atk.warn, atk.radius, atk.damage ?? 0);
+      if (h < 0) return;
+      this.hazards.f.arg[h] = a;
+      this.hazards.f.src[h] = e.uid[i];
+    };
+    if (atk.type === 'strike') {
+      // La première sur le joueur, les autres autour.
+      for (let k = 0; k < (atk.count ?? 1); k++) {
+        const ang = this.rng() * Math.PI * 2;
+        const d = k ? Math.sqrt(this.rng()) * (atk.spread ?? 0) : 0;
+        warn(p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d);
+      }
+    } else if (atk.type === 'teleport') {
+      const ang = this.rng() * Math.PI * 2;
+      const d = (atk.spread ?? 0) * (0.5 + this.rng() * 0.5);
+      warn(p.x + Math.cos(ang) * d, p.y + Math.sin(ang) * d);
+    } else warn(e.x[i], e.y[i]); // éventail, invocation : annoncés sur le boss
+  }
+
+  private resolveAttack(h: number) {
+    const hz = this.hazards.f;
+    const atk = ATTACKS[hz.arg[h]];
+    const p = this.player;
+    const [x, y, r] = [hz.x[h], hz.y[h], atk.radius];
+    if (atk.type === 'strike' || atk.type === 'teleport') {
+      const rr = r + p.radius;
+      if (atk.damage && (p.x - x) ** 2 + (p.y - y) ** 2 < rr * rr && p.iframes <= 0 && !this.stress) this.hurt(atk.damage);
+      this.addFx(FX_BURST, x, y, r, 0, 0.3);
+      if (atk.trail) this.addHazard(H_TRAIL, x, y, 0, 0, atk.trail, r, 0);
+    }
+    if (atk.type === 'teleport') {
+      const e = this.enemies.f;
+      for (let b = 0; b < this.enemies.count; b++) {
+        if (e.uid[b] !== hz.src[h] || e.dead[b]) continue;
+        if (atk.enemy) this.spawnEnemy(enemyType(atk.enemy), e.x[b], e.y[b]); // laissé à l'ancienne place
+        e.x[b] = e.px[b] = x;
+        e.y[b] = e.py[b] = y;
+        break;
+      }
+    } else if (atk.type === 'fan') {
+      const n = atk.count ?? 1;
+      const aim = Math.atan2(p.y - y, p.x - x);
+      const full = (atk.angle ?? 0) >= 2 * Math.PI - 0.01; // cercle complet : pas de doublon aux deux bouts
+      const sp = atk.speed ?? 200;
+      for (let k = 0; k < n; k++) {
+        const a = aim + (atk.angle ?? 0) * (full ? k / n : n > 1 ? k / (n - 1) - 0.5 : 0);
+        this.addHazard(H_THORN, x, y, Math.cos(a) * sp, Math.sin(a) * sp, this.ringRadius() / sp, GAME.thornRadius, atk.damage ?? 0);
+      }
+    } else if (atk.type === 'summon') {
+      const n = atk.count ?? 1;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * 2 * Math.PI;
+        this.spawnEnemy(enemyType(atk.enemy!), x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+    }
+  }
+
+  // Épines : avancent et blessent au contact ; traînées : ralentissent le joueur tant qu'il est dedans ;
+  // avertissements : l'attaque de boss tombe quand ils expirent.
   private moveHazards() {
     const p = this.player;
     const h = this.hazards.f;
@@ -433,7 +591,9 @@ export class Game {
         this.hurt(h.damage[i]);
         h.life[i] = 0;
       }
-      if (h.life[i] <= 0) this.hazards.kill(i);
+      if (h.life[i] > 0) continue;
+      if (h.kind[i] === H_WARN) this.resolveAttack(i);
+      this.hazards.kill(i);
     }
   }
 
@@ -508,7 +668,7 @@ export class Game {
   }
 
   // Coup porté à l'ennemi j par l'arme wi ; faux si cette arme l'a touché il y a moins de cd s, ou s'il est mort.
-  // Recul depuis (fromX, fromY), critique selon le Fer à cheval, ralentissement de slow s. Un élite ne recule pas.
+  // Recul depuis (fromX, fromY), critique selon le Fer à cheval, ralentissement de slow s. Élites, boss et décors ne reculent pas.
   hit(j: number, wi: number, damage: number, cd: number, knock = 0, slow = 0, fromX = this.player.x, fromY = this.player.y): boolean {
     const e = this.enemies.f;
     if (e.dead[j]) return false;
@@ -516,7 +676,7 @@ export class Game {
     if (this.hitCd[k] > this.time) return false;
     this.hitCd[k] = this.time + cd;
     e.hp[j] -= this.rng() < this.stats.crit ? damage * GAME.critMul : damage;
-    if (knock && !e.elite[j] && !isProp(e.type[j])) {
+    if (knock && !e.elite[j] && !isProp(e.type[j]) && !isBoss(e.type[j])) {
       const dx = e.x[j] - fromX;
       const dy = e.y[j] - fromY;
       const d = Math.hypot(dx, dy) || 1;
@@ -644,7 +804,7 @@ export class Game {
 
   // Morts du pas. D'abord les explosions de la Poupée maudite, en chaîne (une explosion peut tuer un autre marqué),
   // tant qu'aucun ennemi n'a été retiré : la grille indexe encore les places du début du pas.
-  // Ensuite : butin (goutte d'encre, coffre d'élite, objet de décor), compteur, retrait du pool.
+  // Ensuite : butin (goutte d'encre, coffre d'élite ou de boss, objet de décor), compteur, retrait du pool.
   private reap() {
     const e = this.enemies.f;
     const doll = this.weapons.find((w) => w.kind === 'curse');
@@ -666,12 +826,11 @@ export class Game {
         this.dropPickup(PICKUP_KINDS.indexOf(weighted(GAME.pickups.drops, this.rng).kind as PickupKind), e.x[i], e.y[i]);
       } else {
         this.kills++;
-        this.dropGem(e.x[i], e.y[i], def.xp * (e.elite[i] ? GAME.elite.xp : 1));
-        if (e.elite[i]) this.dropPickup(P_CHEST, e.x[i], e.y[i]);
+        if (def.xp) this.dropGem(e.x[i], e.y[i], def.xp * (e.elite[i] ? GAME.elite.xp : 1));
+        if (e.type[i] === REAPER) this.reaperKills++;
+        else if (e.elite[i] || isBoss(e.type[i])) this.dropPickup(P_CHEST, e.x[i], e.y[i]);
       }
-      const l = this.enemies.count - 1;
-      this.hitCd.copyWithin(i * W, l * W, l * W + W); // suit le swap du pool
-      this.enemies.kill(i);
+      this.removeEnemy(i);
     }
   }
 
@@ -748,10 +907,10 @@ export class Game {
     else if (kind === 'coin') this.gold += GAME.pickups.coin.gold;
     else if (kind === 'magnet') this.gems.f.pulled.fill(1, 0, this.gems.count); // toute l'XP de la map
     else {
-      // Flash : tue tout ce qui est à l'écran (hors décors ; les boss arrivent en phase 5).
+      // Flash : tue tout ce qui est à l'écran, hors décors et boss.
       const e = this.enemies.f;
       const [hw, hh] = [this.view.w / 2, this.view.h / 2];
-      for (let i = 0; i < this.enemies.count; i++) if (!isProp(e.type[i]) && Math.abs(e.x[i] - p.x) < hw && Math.abs(e.y[i] - p.y) < hh) e.dead[i] = 1;
+      for (let i = 0; i < this.enemies.count; i++) if (!isProp(e.type[i]) && !isBoss(e.type[i]) && Math.abs(e.x[i] - p.x) < hw && Math.abs(e.y[i] - p.y) < hh) e.dead[i] = 1;
       this.addFx(FX_BURST, p.x, p.y, hw, 0, 0.5);
     }
   }

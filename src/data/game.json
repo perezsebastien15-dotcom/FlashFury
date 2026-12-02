@@ -113,5 +113,7 @@
         "weight": 10
       }
     ]
-  }
+  },
+  "thornRadius": 6,
+  "reaper": { "enemy": "reaper", "every": 60, "hpGrowth": 1 }
 }

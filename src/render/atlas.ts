@@ -147,6 +147,63 @@ const SPRITES: Record<string, [number, number, Draw]> = {
   bomb: [28, 28, (g) => {
     g.poly([14, 1, 17, 10, 27, 10, 19, 16, 22, 26, 14, 20, 6, 26, 9, 16, 1, 10, 11, 10]).fill(GOLD).stroke({ color: INK, width: 2.5 });
   }],
+  tomb: [32, 40, (g) => {
+    g.roundRect(4, 6, 24, 32, 10).fill(PAPER).stroke({ color: INK, width: 3 });
+    g.moveTo(16, 12).lineTo(16, 28).moveTo(10, 18).lineTo(22, 18).stroke({ color: INK, width: 3 });
+  }],
+  warn: [64, 64, (g) => {
+    g.circle(32, 32, 30).fill({ color: RED, alpha: 0.22 }).stroke({ color: RED, width: 3 });
+    g.circle(32, 32, 20).stroke({ color: RED, width: 2, alpha: 0.6 });
+  }],
+  // Boss (spec §8) : bien plus gros que la piétaille, lisibles au premier coup d'œil.
+  kraken: [96, 96, (g) => {
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + 0.2;
+      g.moveTo(48, 52).quadraticCurveTo(48 + Math.cos(a + 0.5) * 34, 52 + Math.sin(a + 0.5) * 34, 48 + Math.cos(a) * 44, 52 + Math.sin(a) * 42);
+    }
+    g.stroke({ color: NAVY, width: 9, cap: 'round' }).stroke({ color: INK, width: 2 });
+    g.ellipse(48, 40, 26, 30).fill(NAVY).stroke({ color: INK, width: 4 });
+    g.circle(38, 44, 6).circle(58, 44, 6).fill(GOLD).stroke({ color: INK, width: 2 });
+    g.circle(38, 45, 2.5).circle(58, 45, 2.5).fill(INK);
+    g.circle(42, 24, 3).circle(54, 20, 2).fill({ color: PAPER, alpha: 0.6 });
+  }],
+  madtattoo: [72, 72, (g) => {
+    g.roundRect(18, 40, 36, 28, 8).fill(INK);
+    g.poly([16, 26, 20, 6, 28, 18, 36, 2, 44, 18, 52, 6, 56, 26]).fill(INK);
+    g.circle(36, 30, 16).fill(SKIN).stroke({ color: INK, width: 4 });
+    g.rect(20, 18, 32, 7).fill(RED).stroke({ color: INK, width: 2 });
+    g.circle(30, 31, 3).circle(42, 31, 3).fill(INK);
+    g.moveTo(28, 39).lineTo(44, 39).stroke({ color: INK, width: 3 });
+    g.moveTo(54, 50).lineTo(70, 38).stroke({ color: INK, width: 5, cap: 'round' });
+    g.poly([66, 36, 71, 33, 70, 40]).fill(RED);
+  }],
+  calavera: [72, 72, (g) => {
+    g.roundRect(22, 44, 28, 20, 6).fill(PAPER).stroke({ color: INK, width: 4 });
+    g.circle(36, 32, 24).fill(PAPER).stroke({ color: INK, width: 4 });
+    g.circle(27, 32, 8).circle(45, 32, 8).fill(GREEN).stroke({ color: INK, width: 2.5 });
+    g.circle(27, 32, 3).circle(45, 32, 3).fill(INK);
+    g.poly([36, 40, 32, 47, 40, 47]).fill(INK);
+    for (const x of [28, 34, 40, 46]) g.moveTo(x - 2, 52).lineTo(x - 2, 60);
+    g.stroke({ color: INK, width: 2 });
+    for (let k = 0; k < 5; k++) g.circle(22 + k * 7, 14 + Math.abs(k - 2) * 2, 3.2);
+    g.fill(RED);
+  }],
+  baron: [72, 84, (g) => {
+    g.roundRect(14, 50, 44, 32, 6).fill(NAVY).stroke({ color: INK, width: 3 });
+    g.circle(36, 42, 16).fill(PAPER).stroke({ color: INK, width: 4 });
+    g.circle(30, 42, 4).circle(42, 42, 4).fill(INK);
+    g.moveTo(30, 51).lineTo(42, 51).stroke({ color: INK, width: 2.5 });
+    g.rect(22, 4, 28, 24).fill(INK);
+    g.rect(14, 26, 44, 6).fill(INK);
+    g.rect(22, 20, 28, 5).fill(RED);
+  }],
+  reaper: [64, 76, (g) => {
+    g.moveTo(52, 6).lineTo(52, 74).stroke({ color: INK, width: 4, cap: 'round' });
+    g.moveTo(52, 6).quadraticCurveTo(30, 2, 18, 18).quadraticCurveTo(34, 10, 52, 14).fill(PAPER).stroke({ color: INK, width: 3 });
+    g.poly([32, 14, 50, 34, 54, 74, 10, 74, 14, 34]).fill(INK);
+    g.circle(32, 32, 10).fill(PAPER).stroke({ color: INK, width: 3 });
+    g.circle(28, 32, 2.5).circle(36, 32, 2.5).fill(RED);
+  }],
   gem_black: [16, 20, (g) => drop(g, INK)],
   gem_blue: [16, 20, (g) => drop(g, NAVY)],
   gem_red: [16, 20, (g) => drop(g, RED)],

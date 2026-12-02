@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js';
 import GAME from './data/game.json';
-import { Game, type Input, STEP } from './game/Game';
+import { ENEMY_IDS, Game, type Input, STEP } from './game/Game';
 import type { Choice } from './game/levelup';
 import { ACT_BACK, ACT_DOWN, ACT_FULL, ACT_LEFT, ACT_OK, ACT_PAUSE, ACT_RIGHT, ACT_UP, Pad } from './input/Gamepad';
 import { TouchControls } from './input/TouchControls';
@@ -118,7 +118,7 @@ function chestDone() {
 function gameOver() {
   state = 'over';
   menu.inGame = false;
-  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills } });
+  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills, victory: game.victory, reaperKills: game.reaperKills } });
 }
 
 // Retour (B de la manette, Échap) : pause en jeu, reprise en pause, retour au titre ailleurs. Rien pendant un level up.
@@ -188,4 +188,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Debug (dev seulement, retiré du build) : accès au run depuis la console.
-if (import.meta.env.DEV) Object.assign(window, { ff: { get game() { return game; }, startRun } });
+// ff.boss('calavera') : fait venir un boss tout de suite.
+if (import.meta.env.DEV) Object.assign(window, { ff: { get game() { return game; }, startRun, boss: (id: string) => game.spawnBoss(ENEMY_IDS.indexOf(id as (typeof ENEMY_IDS)[number])) } });

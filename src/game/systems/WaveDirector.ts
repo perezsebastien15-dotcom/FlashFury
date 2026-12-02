@@ -16,6 +16,7 @@ export interface Waves {
   segments: WaveSegment[];
   events: WaveEvent[];
   elites: { from: number; every: number; enemies: string[] };
+  bosses: { at: number; enemy: string; hp: number }[]; // hp : multiplicateur (le 2e passage est renforcé)
   props: { every: number; max: number; enemy: string };
 }
 
@@ -24,6 +25,7 @@ export interface Spawner {
   alive: number; // ennemis vivants (hors décor)
   props: number; // décors cassables présents
   spawn(enemy: string, elite: boolean): void;
+  boss(enemy: string, hp: number): void;
   event(ev: WaveEvent): void;
 }
 
@@ -33,6 +35,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math
 export class WaveDirector {
   private acc = 0;
   private nextEvent = 0;
+  private nextBoss = 0;
   private elites = 0; // élites déjà lâchées
   private props = 0; // créneaux de décor déjà passés
 
@@ -60,6 +63,11 @@ export class WaveDirector {
     this.acc = Math.min(this.acc, 1);
     const ev = this.w.events;
     while (this.nextEvent < ev.length && ev[this.nextEvent].at <= t) g.event(ev[this.nextEvent++]);
+    const bo = this.w.bosses;
+    while (this.nextBoss < bo.length && bo[this.nextBoss].at <= t) {
+      const b = bo[this.nextBoss++];
+      g.boss(b.enemy, b.hp);
+    }
     const el = this.w.elites;
     if (t >= el.from + this.elites * el.every) {
       this.elites++;

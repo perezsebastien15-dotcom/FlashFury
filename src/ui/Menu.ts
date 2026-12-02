@@ -16,6 +16,8 @@ export interface RunSummary {
   time: number; // s
   level: number;
   kills: number;
+  victory: boolean; // a tenu jusqu'à la Faucheuse
+  reaperKills: number;
 }
 
 // Ce que l'écran de level up montre : les choix, et l'état du joueur pour le panneau et les cartes.
@@ -185,8 +187,8 @@ export class Menu {
         break;
       case 'over': {
         const r = data!.summary!;
-        html = `<h2 class="banner">${t('over')}</h2>
-          <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr></table>
+        html = `<h2 class="banner">${t(r.victory ? 'victory' : 'over')}</h2>
+          <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr>${r.reaperKills ? `<tr><td>${t('overReapers')}</td><td>${r.reaperKills}</td></tr>` : ''}</table>
           <div class="buttons">${btn('restart', t('replay'))}${btn('quit', t('toTitle'))}</div>`;
         break;
       }
