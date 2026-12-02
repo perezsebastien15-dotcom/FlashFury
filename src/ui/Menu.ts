@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { codeLabel, type Pad } from '../input/Gamepad';
 import GAME from '../data/game.json';
 import type { Choice } from '../game/levelup';
+import { completesEvolution } from '../game/evolutions';
 import type { PlayerStats } from '../game/stats';
 import { statRows, upgradeLines } from './describe';
 import { t, type TextKey } from '../i18n';
@@ -182,7 +183,7 @@ export class Menu {
       case 'chest':
         // Les gains apparaissent l'un après l'autre (spec §4 ; la roulette d'aiguilles viendra avec le juice, phase 8).
         html = `<h2 class="banner">${t('chest')}</h2>
-          <div class="cards">${data!.chest!.map((c, i) => `<div class="card reward${c.kind === 'passive' ? ' passive' : ''}" style="animation-delay:${0.25 + i * 0.35}s">${cardBody(c, c.kind === 'passive' ? [{ id: c.id, level: c.level - 1 }] : [])}</div>`).join('')}</div>
+          <div class="cards">${data!.chest!.map((c, i) => `<div class="card reward${c.kind === 'passive' ? ' passive' : c.kind === 'evolution' ? ' evo' : ''}" style="animation-delay:${0.25 + i * 0.35}s">${cardBody(c, c.kind === 'passive' ? [{ id: c.id, level: c.level - 1 }] : [])}</div>`).join('')}</div>
           <div class="buttons">${btn('chestOk', t('chestOk'))}</div>`;
         break;
       case 'over': {
@@ -252,16 +253,19 @@ function cardBody(c: Choice, owned: LevelUpData['owned']) {
   const [name, desc, badge] =
     c.kind === 'weapon' || c.kind === 'passive'
       ? [t(`${c.kind[0]}_${c.id}` as TextKey), t(`${c.kind[0]}_${c.id}_desc` as TextKey), c.level === 1 ? t('badgeNew') : `${t('badgeLevel')} ${c.level}`]
-      : c.kind === 'heal'
-        ? [t('c_heal'), t('c_heal_desc').replace('{n}', String(GAME.levelUp.heal)), '']
-        : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
+      : c.kind === 'evolution'
+        ? [t(`evo_${c.id}` as TextKey), t(`evo_${c.id}_desc` as TextKey), t('badgeEvo')]
+        : c.kind === 'heal'
+          ? [t('c_heal'), t('c_heal_desc').replace('{n}', String(GAME.levelUp.heal)), '']
+          : [t('c_gold'), t('c_gold_desc').replace('{n}', String(GAME.levelUp.gold)), ''];
   const lines = upgradeLines(c, owned);
   const detail = lines.length ? `<span class="card-up">${lines.join('<br>')}</span>` : '';
   return `<span class="card-name">${name}</span>${badge ? `<span class="badge">${badge}</span>` : ''}<span class="card-desc">${desc}</span>${detail}`;
 }
 
 function card(c: Choice, i: number, owned: LevelUpData['owned']) {
-  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span>${cardBody(c, owned)}</button>`;
+  const evo = completesEvolution(c, owned) ? `<span class="card-evo">${t('evoHint')}</span>` : '';
+  return `<button type="button" class="card${c.kind === 'passive' ? ' passive' : ''}" data-go="choose" data-i="${i}"><span class="key">${i + 1}</span>${cardBody(c, owned)}${evo}</button>`;
 }
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s) % 60).padStart(2, '0')}`;

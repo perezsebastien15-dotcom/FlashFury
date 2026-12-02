@@ -5,7 +5,8 @@ import MAPS from '../data/maps.json';
 import PORT from '../data/waves/port.json';
 import { Pool } from './entities/Pool';
 import { type Choice, drawChoices } from './levelup';
-import { effective, maxLevel, PASSIVE_IDS, type PassiveId, playerStats, type PlayerStats, WEAPON_IDS, type WeaponId, weaponKind, type WeaponKind, type WeaponStats } from './stats';
+import { readyEvolutions } from './evolutions';
+import { effective, type EvolutionId, EVOLUTIONS, GEAR_IDS, type GearId, isEvolution, maxLevel, PASSIVE_IDS, type PassiveId, playerStats, type PlayerStats, WEAPON_IDS, weaponKind, type WeaponKind, type WeaponStats } from './stats';
 import { SpatialHash } from './systems/SpatialHash';
 import { type WaveEvent, WaveDirector, type Waves } from './systems/WaveDirector';
 import { fireWeapon } from './weapons';
@@ -106,8 +107,8 @@ export interface Input {
 }
 
 export interface OwnedWeapon {
-  id: WeaponId;
-  wi: number; // index dans WEAPON_IDS (sprite, recharge des coups par ennemi)
+  id: GearId; // arme ou évolution
+  wi: number; // index dans GEAR_IDS (sprite, recharge des coups par ennemi)
   kind: WeaponKind;
   level: number;
   s: WeaponStats; // stats effectives (niveau + passifs), recalculées au level up
@@ -119,7 +120,7 @@ export interface OwnedWeapon {
 // Armes qui tirent toute leur salve d'un coup (éclairs, fouet, marques, flaques, crânes répartis sur le cercle).
 const ALL_AT_ONCE: ReadonlySet<WeaponKind> = new Set(['chain', 'whip', 'curse', 'puddle', 'orbit']);
 const PERMANENT: ReadonlySet<WeaponKind> = new Set(['aura', 'ball']);
-const W = WEAPON_IDS.length;
+const W = GEAR_IDS.length;
 
 // Tirage pondéré dans une liste { weight } de game.json.
 function weighted<T extends { weight: number }>(list: readonly T[], rng: () => number): T {
@@ -153,13 +154,16 @@ export class Game {
   inventoryVersion = 0; // change à chaque gain d'objet : le HUD redessine l'inventaire
   // r : rayon (×2 en élite) ; slow : s de ralentissement ; kx/ky : recul ; mark : explosion à la mort (Poupée) ;
   // t / phase / dx,dy : minuteur, étape et direction figée du déplacement (bond, charge, tirs).
-  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy', 'hpMax'] as const);
-  readonly projectiles = new Pool(GAME.projectileMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'age', 'damage', 'radius', 'pierce', 'lastHit', 'weapon', 'kind', 'knock', 'slow', 'hitCd', 'ang', 'orbit', 'turn', 'range'] as const);
+  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy', 'hpMax', 'psn', 'psnT', 'charm'] as const);
+  readonly projectiles = new Pool(GAME.projectileMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'age', 'damage', 'radius', 'pierce', 'lastHit', 'weapon', 'kind', 'knock', 'slow', 'hitCd', 'ang', 'orbit', 'turn', 'range', 'bounce'] as const);
   readonly hazards = new Pool(GAME.hazardMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'max', 'radius', 'damage', 'kind', 'arg', 'src'] as const);
   readonly gems = new Pool(GAME.gemMax, ['x', 'y', 'px', 'py', 'value', 'pulled'] as const);
   readonly pickups = new Pool(GAME.pickupMax, ['x', 'y', 'kind'] as const);
   readonly fx = new Pool(256, ['x', 'y', 'x2', 'y2', 'life', 'max', 'kind'] as const);
   readonly found = new Int32Array(GAME.enemyMax); // résultat des requêtes de la grille (aussi pour les armes)
+  private readonly aoe = new Int32Array(GAME.enemyMax); // à part : hitCircle peut être appelé pendant un parcours de found
+  private readonly one = new Int32Array(1); // uid à exclure (ricochet)
+  private readonly byWi: (OwnedWeapon | undefined)[] = new Array(W); // arme possédée par index (effets au coup)
   grid: SpatialHash;
   private readonly hitCd = new Float32Array(GAME.enemyMax * W); // [ennemi × arme] : instant où l'arme peut le retoucher
   private readonly pushX = new Float32Array(GAME.enemyMax); // poussées de séparation du pas
@@ -201,6 +205,7 @@ export class Game {
     this.reaper();
     this.spawn();
     this.moveEnemies();
+    this.afflictions();
     for (const w of this.weapons) this.tickWeapon(w);
     this.moveProjectiles();
     this.moveHazards();
@@ -314,7 +319,7 @@ export class Game {
     e.elite[i] = +elite;
     e.type[i] = type;
     e.uid[i] = this.uid = (this.uid % 0xffffff) + 1; // exact en Float32 jusqu'à 2^24
-    e.dead[i] = e.slow[i] = e.kx[i] = e.ky[i] = e.mark[i] = e.phase[i] = 0;
+    e.dead[i] = e.slow[i] = e.kx[i] = e.ky[i] = e.mark[i] = e.phase[i] = e.psnT[i] = e.charm[i] = 0;
     e.t[i] = this.rng() * (def.every ?? def.rest ?? 1); // déphasés : pas tous les tirs au même instant
     this.aim(i);
     if (isProp(type)) this.props++;
@@ -646,6 +651,7 @@ export class Game {
     f.orbit[i] = s.orbit;
     f.turn[i] = s.turn;
     f.range[i] = s.range;
+    f.bounce[i] = s.bounce;
     return i;
   }
 
@@ -675,7 +681,8 @@ export class Game {
     const k = j * W + wi;
     if (this.hitCd[k] > this.time) return false;
     this.hitCd[k] = this.time + cd;
-    e.hp[j] -= this.rng() < this.stats.crit ? damage * GAME.critMul : damage;
+    const w = this.byWi[wi];
+    e.hp[j] -= this.rng() < this.stats.crit + (w ? w.s.crit : 0) ? damage * GAME.critMul : damage;
     if (knock && !e.elite[j] && !isProp(e.type[j]) && !isBoss(e.type[j])) {
       const dx = e.x[j] - fromX;
       const dy = e.y[j] - fromY;
@@ -684,16 +691,19 @@ export class Game {
       e.ky[j] += (dy / d) * knock;
     }
     if (slow) e.slow[j] = Math.max(e.slow[j], slow);
-    if (e.hp[j] <= 0) e.dead[j] = 1;
+    if (e.hp[j] <= 0) {
+      e.dead[j] = 1;
+      if (w && w.s.heal) this.player.hp = Math.min(this.player.maxHp, this.player.hp + w.s.heal); // Rose éternelle
+    }
     return true;
   }
 
   // Frappe tous les ennemis dans le cercle (x, y, r).
   hitCircle(x: number, y: number, r: number, wi: number, damage: number, cd: number, knock = 0, slow = 0) {
     const e = this.enemies.f;
-    const n = this.grid.query(x, y, r + MAX_ENEMY_RADIUS, this.found);
+    const n = this.grid.query(x, y, r + MAX_ENEMY_RADIUS, this.aoe);
     for (let q = 0; q < n; q++) {
-      const j = this.found[q];
+      const j = this.aoe[q];
       const rr = r + e.r[j];
       if ((e.x[j] - x) ** 2 + (e.y[j] - y) ** 2 <= rr * rr) this.hit(j, wi, damage, cd, knock, slow, x, y);
     }
@@ -779,11 +789,53 @@ export class Game {
         const fy = kind === K_AURA || kind === K_ORBIT ? p.y : around ? f.y[i] : f.y[i] - f.vy[i];
         if (!this.hit(j, f.weapon[i], f.damage[i], f.hitCd[i], f.knock[i], f.slow[i], fx, fy)) continue;
         f.lastHit[i] = e.uid[j];
+        const w = this.byWi[f.weapon[i]];
+        if (w && w.s.charm) e.charm[j] = Math.max(e.charm[j], w.s.charm); // Baiser fatal
+        if (w && w.s.blast) {
+          // Tentacules de l'Ancre du Kraken, onde de choc du Boulet de canon.
+          this.hitCircle(e.x[j], e.y[j], w.s.blast, f.weapon[i], f.damage[i], f.hitCd[i]);
+          this.addFx(FX_BURST, e.x[j], e.y[j], w.s.blast, 0, 0.25);
+        }
+        if (f.bounce[i] > 0) {
+          // Ricochet (Dague du destin) : repart vers l'ennemi le plus proche, sans user son perçage.
+          this.one[0] = e.uid[j];
+          const t = this.nearest(f.x[i], f.y[i], f.range[i], this.one, 1);
+          if (t >= 0) {
+            const a = Math.atan2(e.y[t] - f.y[i], e.x[t] - f.x[i]);
+            const sp = Math.hypot(f.vx[i], f.vy[i]);
+            f.vx[i] = Math.cos(a) * sp;
+            f.vy[i] = Math.sin(a) * sp;
+            f.bounce[i]--;
+            continue;
+          }
+        }
         if (all) continue;
         if (f.pierce[i] > 0) f.pierce[i]--;
         else alive = false;
       }
       if (!alive) this.projectiles.kill(i);
+    }
+  }
+
+  // Poison (Hydre) : dégâts continus. Charme (Baiser fatal) : le charmé ne blesse plus le joueur et frappe ses voisins.
+  private afflictions() {
+    const e = this.enemies.f;
+    const kiss = this.weapons.find((w) => w.s.charm);
+    for (let i = 0; i < this.enemies.count; i++) {
+      if (e.dead[i]) continue;
+      if (e.psnT[i] > 0) {
+        e.psnT[i] -= STEP;
+        if ((e.hp[i] -= e.psn[i] * STEP) <= 0) e.dead[i] = 1;
+      }
+      if (e.charm[i] <= 0) continue;
+      e.charm[i] -= STEP;
+      if (!kiss) continue;
+      const n = this.grid.query(e.x[i], e.y[i], e.r[i] + MAX_ENEMY_RADIUS, this.found);
+      for (let q = 0; q < n; q++) {
+        const j = this.found[q];
+        const r = e.r[i] + e.r[j];
+        if (j !== i && (e.x[j] - e.x[i]) ** 2 + (e.y[j] - e.y[i]) ** 2 <= r * r) this.hit(j, kiss.wi, kiss.s.damage, kiss.s.hitCd, 0, 0, e.x[i], e.y[i]);
+      }
     }
   }
 
@@ -796,7 +848,7 @@ export class Game {
       const j = this.found[q];
       const def = ENEMY_DEFS[e.type[j]];
       const r = p.radius + e.r[j];
-      if (e.dead[j] || !def.damage || (e.x[j] - p.x) ** 2 + (e.y[j] - p.y) ** 2 > r * r) continue;
+      if (e.dead[j] || !def.damage || e.charm[j] > 0 || (e.x[j] - p.x) ** 2 + (e.y[j] - p.y) ** 2 > r * r) continue;
       this.hurt(def.damage);
       return;
     }
@@ -915,12 +967,18 @@ export class Game {
     }
   }
 
-  // Coffre : 1, 3 ou 5 niveaux pris au hasard dans ce qu'on possède (Pièces d'or si tout est au max).
-  // Le run attend que main montre chestRewards, puis le remette à null.
+  // Coffre : 1, 3 ou 5 récompenses. Une évolution prête passe en premier (spec §6), le reste est pris au hasard dans
+  // ce qu'on possède (Pièces d'or si tout est au max). Le run attend que main montre chestRewards, puis le remette à null.
   openChest() {
     const n = weighted(GAME.chest.rolls, this.rng).count;
     const got: Choice[] = [];
-    for (let k = 0; k < n; k++) {
+    const ready = readyEvolutions([...this.weapons, ...this.passives]);
+    if (ready.length) {
+      const id = ready[Math.floor(this.rng() * ready.length)];
+      this.evolve(id);
+      got.push({ kind: 'evolution', id });
+    }
+    while (got.length < n) {
       const can = [...this.weapons.map((w) => ({ kind: 'weapon' as const, id: w.id as string, level: w.level })), ...this.passives.map((p) => ({ kind: 'passive' as const, id: p.id as string, level: p.level }))].filter((o) => o.level < maxLevel(o.id));
       if (!can.length) {
         this.gold += GAME.levelUp.gold;
@@ -932,6 +990,15 @@ export class Game {
       got.push({ kind: c.kind, id: c.id, level: c.level + 1 });
     }
     this.chestRewards = got;
+  }
+
+  // L'arme de base laisse sa place (même case de l'inventaire) à son évolution.
+  evolve(id: EvolutionId) {
+    const w = this.weapons.find((o) => o.id === EVOLUTIONS[id].weapon);
+    if (!w) return;
+    this.killShots(w.wi);
+    Object.assign(w, { id, wi: GEAR_IDS.indexOf(id), kind: weaponKind(id), level: 1, cool: 0, burst: 0, burstCool: 0 });
+    this.refresh();
   }
 
   private ageFx() {
@@ -954,7 +1021,8 @@ export class Game {
     const lu = GAME.levelUp;
     return drawChoices(
       [
-        { kind: 'weapon', owned: this.weapons, pool: WEAPON_IDS, slots: lu.weaponSlots },
+        // Une arme qui a évolué ne revient pas dans les propositions.
+        { kind: 'weapon', owned: this.weapons, pool: WEAPON_IDS.filter((id) => !this.weapons.some((w) => isEvolution(w.id) && EVOLUTIONS[w.id].weapon === id)), slots: lu.weaponSlots },
         { kind: 'passive', owned: this.passives, pool: PASSIVE_IDS, slots: lu.passiveSlots },
       ],
       maxLevel,
@@ -966,6 +1034,7 @@ export class Game {
   choose(c: Choice) {
     if (c.kind === 'heal') this.player.hp = Math.min(this.player.maxHp, this.player.hp + GAME.levelUp.heal);
     else if (c.kind === 'gold') this.gold += GAME.levelUp.gold;
+    else if (c.kind === 'evolution') this.evolve(c.id as EvolutionId);
     else this.gain(c.kind, c.id, c.level);
     this.pendingLevels = Math.max(0, this.pendingLevels - 1);
   }
@@ -976,14 +1045,19 @@ export class Game {
       const w = this.weapons.find((o) => o.id === id);
       if (w) w.level = level;
       else {
-        const wid = id as WeaponId;
-        this.weapons.push({ id: wid, wi: WEAPON_IDS.indexOf(wid), kind: weaponKind(wid), level, s: effective(wid, level, this.stats), cool: 0, burst: 0, burstCool: 0 });
+        const wid = id as GearId;
+        this.weapons.push({ id: wid, wi: GEAR_IDS.indexOf(wid), kind: weaponKind(wid), level, s: effective(wid, level, this.stats), cool: 0, burst: 0, burstCool: 0 });
       }
     } else {
       const p = this.passives.find((o) => o.id === id);
       if (p) p.level = level;
       else this.passives.push({ id: id as PassiveId, level });
     }
+    this.refresh();
+  }
+
+  // Bonus du joueur et stats de toutes les armes recalculés après un gain.
+  private refresh() {
     this.stats = playerStats(this.passives);
     const pl = this.player;
     const maxHp = this.base.hp * this.stats.maxHp;
@@ -991,8 +1065,10 @@ export class Game {
     pl.maxHp = maxHp;
     pl.magnet = this.base.magnet * this.stats.magnet;
     pl.armor = this.base.armor + this.stats.armor;
+    this.byWi.fill(undefined);
     for (const w of this.weapons) {
       w.s = effective(w.id, w.level, this.stats);
+      this.byWi[w.wi] = w;
       if (PERMANENT.has(w.kind)) this.respawnPermanent(w);
     }
     this.inventoryVersion++;
@@ -1000,8 +1076,12 @@ export class Game {
 
   // Rose et Boulet : projectiles permanents, recréés à chaque changement de stats.
   private respawnPermanent(w: OwnedWeapon) {
-    const f = this.projectiles.f;
-    for (let i = this.projectiles.count - 1; i >= 0; i--) if (f.weapon[i] === w.wi) this.projectiles.kill(i);
+    this.killShots(w.wi);
     for (let k = 0; k < w.s.amount; k++) fireWeapon(this, w, k);
+  }
+
+  private killShots(wi: number) {
+    const f = this.projectiles.f;
+    for (let i = this.projectiles.count - 1; i >= 0; i--) if (f.weapon[i] === wi) this.projectiles.kill(i);
   }
 }

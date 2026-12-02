@@ -109,6 +109,14 @@ const SPRITES: Record<string, [number, number, Draw]> = {
     g.fill({ color: INK, alpha: 0.55 });
     g.circle(22, 22, 4).circle(40, 42, 3).fill({ color: NAVY, alpha: 0.6 });
   }],
+  // Sol en feu (Chaîne de l'enfer) : zone posée, mise à l'échelle de son rayon comme les flaques.
+  fire: [64, 64, (g) => {
+    g.circle(32, 34, 28).fill({ color: RED, alpha: 0.35 });
+    for (const [x, h] of [[18, 22], [32, 30], [46, 20]]) g.moveTo(x - 9, 50).quadraticCurveTo(x - 10, 50 - h * 0.6, x, 50 - h).quadraticCurveTo(x + 10, 50 - h * 0.6, x + 9, 50).closePath();
+    g.fill(GOLD).stroke({ color: INK, width: 2.5, join: 'round' });
+    for (const x of [18, 32, 46]) g.moveTo(x - 4, 50).quadraticCurveTo(x, 40, x + 4, 50).closePath();
+    g.fill(RED);
+  }],
   bat: [36, 24, (g) => {
     g.poly([18, 10, 10, 2, 2, 8, 6, 12, 2, 18, 12, 14, 18, 20, 24, 14, 34, 18, 30, 12, 34, 8, 26, 2]).fill(INK).stroke({ color: INK, width: 2, join: 'round' });
     g.circle(15, 11, 1.6).circle(21, 11, 1.6).fill(RED);

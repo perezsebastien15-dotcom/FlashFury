@@ -1,5 +1,32 @@
 # Avancement — FLASH FURY
 
+## Phase 6 — Évolutions (2026-12-02) ✅
+
+**Fait**
+- Les 12 évolutions de la spec §6 dans `data/evolutions.json` : arme de base, passif requis, sprite, et stats (celles de l'arme au niveau max + surcharges). Une évolution est une arme à part entière (son index, son sprite), qui prend la case de l'arme de base dans l'inventaire.
+- Règle : arme au niveau max + passif requis possédé (n'importe quel niveau) → le **prochain coffre** (élite ou boss) donne l'évolution en premier, puis ses autres récompenses. Carte dorée « ÉVOLUTION » dans le coffre, ★ à la place du niveau dans le HUD. Une arme évoluée ne revient plus dans les propositions de level up.
+- Indicateur discret au level up (spec §11) : « ★ Évolution au prochain coffre » sur la carte qui complète une évolution.
+- Nouvelles mécaniques, réglées par des stats d'arme (`game.json` → `weaponDefaults`) :
+  - `blast` : dégâts en zone à l'impact (Ancre du Kraken, Boulet de canon).
+  - `heal` : PV rendus à chaque ennemi tué (Rose éternelle).
+  - `crit` : chance de critique en plus (Dague du destin : 100 %) ; `bounce` : ricochets vers l'ennemi le plus proche.
+  - `poison` / `poisonTime` : dégâts continus (Hydre), durée allongée par le Venin.
+  - `charm` : le charmé n'attaque plus le joueur et frappe ses voisins (Baiser fatal), durée allongée par le Venin.
+  - `fire` / `burn` : zones de feu le long du coup de fouet (Chaîne de l'enfer).
+- Les autres évolutions ne sont que des stats : Machine rotative, Nuée migratoire et Couronne de crânes (orbites permanentes), Malédiction totale, Marée noire.
+- Nouveau sprite provisoire : `fire` (sol en feu).
+- Tests : évolutions prêtes, indicateur, coffre (évolution en premier, même case, plus proposée ensuite), chaque évolution tue, et chaque nouvelle mécanique. 77 tests.
+
+**Perf mesurée** (Chromium headless, dev) : 60 fps avec 400 ennemis et 6 évolutions actives.
+
+**Reste / connu**
+- La Nuée migratoire tourne en orbite autour du joueur (essaim permanent) ; pas de piqué vers les ennemis.
+- Les flaques de la Marée noire sont géantes mais ne fusionnent pas visuellement (effet de rendu, phase 8).
+- Pas encore de roulette animée à l'ouverture du coffre (juice, phase 8).
+- Stats des évolutions à équilibrer (phase 10).
+
+**Tester** : en dev, dans la console : `ff.game.choose({ kind: 'weapon', id: 'boulet', level: 8 })`, `ff.game.choose({ kind: 'passive', id: 'plume', level: 1 })`, puis `ff.game.usePickup('chest')` → le coffre donne le Boulet de canon.
+
 ## Hors phase — Marin provisoire (2026-12-02)
 
 **Fait**

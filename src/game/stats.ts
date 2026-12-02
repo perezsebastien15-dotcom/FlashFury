@@ -1,3 +1,4 @@
+import EVOS from '../data/evolutions.json';
 import GAME from '../data/game.json';
 import PASSIVES from '../data/passives.json';
 import WEAPONS from '../data/weapons.json';
@@ -17,8 +18,24 @@ export const WEAPON_LEVELS: Record<WeaponId, WeaponStats[]> = Object.fromEntries
     return [id, WEAPONS[id].levels.map((o) => (cur = { ...cur, ...(o as Partial<WeaponStats>) }))];
   }),
 ) as Record<WeaponId, WeaponStats[]>;
-export const weaponKind = (id: WeaponId) => WEAPONS[id].kind as WeaponKind;
-export const maxLevel = (id: string) => (id in WEAPONS ? WEAPON_LEVELS[id as WeaponId].length : PASSIVES[id as PassiveId].values.length);
+
+// Évolutions (spec §6) : une arme au niveau max + un passif la remplacent par une version plus forte. Ce sont des armes
+// à part entière (index, sprite, recharge des coups), rangées après les 12 armes de base.
+export type EvolutionId = keyof typeof EVOS;
+export const EVOLUTION_IDS = Object.keys(EVOS) as EvolutionId[];
+export const EVOLUTIONS = EVOS as Record<EvolutionId, { weapon: WeaponId; passive: PassiveId; sprite: string; kind?: WeaponKind; stats: Partial<WeaponStats> }>;
+export type GearId = WeaponId | EvolutionId;
+export const GEAR_IDS: GearId[] = [...WEAPON_IDS, ...EVOLUTION_IDS]; // index = OwnedWeapon.wi
+export const isEvolution = (id: string): id is EvolutionId => id in EVOS;
+// Stats d'une évolution : celles de son arme au niveau max, plus ses surcharges.
+const EVO_STATS = Object.fromEntries(
+  EVOLUTION_IDS.map((id) => [id, { ...WEAPON_LEVELS[EVOLUTIONS[id].weapon].at(-1)!, ...EVOLUTIONS[id].stats }]),
+) as Record<EvolutionId, WeaponStats>;
+
+export const weaponKind = (id: GearId) => (isEvolution(id) ? (EVOLUTIONS[id].kind ?? WEAPONS[EVOLUTIONS[id].weapon].kind) : WEAPONS[id].kind) as WeaponKind;
+export const gearSprite = (id: GearId) => (isEvolution(id) ? EVOLUTIONS[id].sprite : WEAPONS[id].sprite);
+// Une évolution n'a qu'un niveau.
+export const maxLevel = (id: string) => (isEvolution(id) ? 1 : id in WEAPONS ? WEAPON_LEVELS[id as WeaponId].length : PASSIVES[id as PassiveId].values.length);
 
 // Bonus du joueur, cumulés par les passifs (spec §7) : multiplicateurs (1 = neutre) et ajouts.
 export const BASE_STATS = { might: 1, area: 1, magnet: 1, maxHp: 1, crit: 0, effect: 1, cooldown: 1, amount: 0, armor: 0, duration: 1, speed: 1, growth: 1 };
@@ -34,8 +51,8 @@ export function playerStats(passives: readonly { id: PassiveId; level: number }[
 }
 
 // Stats effectives d'une arme avec les bonus du joueur (calculées au level up, pas à chaque tir).
-export function effective(id: WeaponId, level: number, p: PlayerStats): WeaponStats {
-  const b = WEAPON_LEVELS[id][level - 1];
+export function effective(id: GearId, level: number, p: PlayerStats): WeaponStats {
+  const b = isEvolution(id) ? EVO_STATS[id] : WEAPON_LEVELS[id][level - 1];
   return {
     ...b,
     damage: b.damage * p.might,
@@ -47,5 +64,7 @@ export function effective(id: WeaponId, level: number, p: PlayerStats): WeaponSt
     range: b.range * (weaponKind(id) === 'whip' ? p.area : 1), // longueur du fouet
     height: b.height * p.area,
     slow: b.slow * p.effect,
+    poisonTime: b.poisonTime * p.effect,
+    charm: b.charm * p.effect,
   };
 }
