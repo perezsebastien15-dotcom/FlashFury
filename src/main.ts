@@ -1,7 +1,9 @@
+import { App as NativeApp } from '@capacitor/app';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Application, Container, Sprite } from 'pixi.js';
 import { playSounds, unlockAudio } from './audio/sfx';
 import GAME from './data/game.json';
-import { type CharacterId, ENEMY_IDS, Game, type Input, type MapId, STEP } from './game/Game';
+import { type CharacterId, ENEMY_IDS, Game, type Input, type MapId, SFX, STEP } from './game/Game';
 import type { Choice } from './game/levelup';
 import { allowedWeapons, applyRun, runStats } from './game/meta';
 import { EVOLUTIONS, GEAR_IDS, isEvolution } from './game/stats';
@@ -253,14 +255,61 @@ app.ticker.add((tk) => {
     else if (game.pendingLevels) levelUp();
   }
   if (state !== 'playing') acc = 0;
+  feel(game.sounds);
   playSounds(game.sounds);
+  autoQuality(tk.FPS, dt);
 
   if (state !== 'menu') {
     scene.render(game, state === 'playing' ? acc / STEP : 1, state === 'playing' ? dt : 0);
-    const debug = settings.showFps || STRESS ? `${Math.round(tk.FPS)} fps · ennemis ${game.enemies.count} · tirs ${game.projectiles.count} · gouttes ${game.gems.count}` : null;
+    const fps = `${Math.round(tk.FPS)} fps`;
+    const g = game;
+    const debug = debugOn
+      ? `${fps} · qualité ${settings.quality}\nennemis ${g.enemies.count}/${g.enemies.max} · tirs ${g.projectiles.count}/${g.projectiles.max}\ngouttes ${g.gems.count}/${g.gems.max} · dangers ${g.hazards.count}/${g.hazards.max}\nobjets ${g.pickups.count} · effets ${g.fx.count} · chiffres ${g.numbers.count}`
+      : settings.showFps || STRESS ? `${fps} · ennemis ${g.enemies.count} · tirs ${g.projectiles.count} · gouttes ${g.gems.count}` : null;
     hud.render(game, controls, debug);
   }
 });
+
+// Qualité auto (spec §12) : sous 45 fps pendant 3 s de jeu, on passe en qualité basse pour la session (sans l'écrire
+// dans la sauvegarde : un ralentissement passager ne doit pas coller au profil). Pas en mode stress, qui mesure.
+let slow = 0;
+function autoQuality(fps: number, dt: number) {
+  if (state !== 'playing' || STRESS || settings.quality === 'low') return;
+  slow = fps < GAME.autoQuality.fps ? slow + dt : 0;
+  if (slow >= GAME.autoQuality.seconds) settings.quality = 'low';
+}
+
+// Overlay debug (spec §12) : F3, ou trois appuis rapides dans le coin haut gauche.
+let debugOn = false;
+let taps: number[] = [];
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'F3') {
+    e.preventDefault();
+    debugOn = !debugOn;
+  }
+});
+window.addEventListener('pointerdown', (e) => {
+  if (e.clientX > 70 || e.clientY > 70) return;
+  taps = [...taps.filter((t) => e.timeStamp - t < 600), e.timeStamp];
+  if (taps.length >= 3) {
+    debugOn = !debugOn;
+    taps = [];
+  }
+});
+
+// Retour haptique (spec §3) : level up, dégât subi, coffre ; téléphone (Haptics) et manette. Désactivable.
+const [S_HURT, S_LEVELUP, S_CHEST] = [SFX.indexOf('hurt'), SFX.indexOf('levelup'), SFX.indexOf('chest')];
+function feel(sounds: Uint8Array) {
+  if (!settings.haptics) return;
+  const style = sounds[S_HURT] ? ImpactStyle.Heavy : sounds[S_CHEST] ? ImpactStyle.Medium : sounds[S_LEVELUP] ? ImpactStyle.Light : null;
+  if (!style) return;
+  Haptics.impact({ style }).catch(() => {}); // web sans vibreur : rien
+  if (pad.active) pad.rumble(style === ImpactStyle.Heavy ? 180 : 90, style === ImpactStyle.Heavy ? 0.8 : 0.4);
+}
+
+// APK : bouton retour d'Android = Retour du jeu (pause en run) ; appli mise de côté = pause.
+NativeApp.addListener('backButton', () => (state === 'menu' && menu.screen === 'title' ? NativeApp.exitApp() : back())).catch(() => {});
+NativeApp.addListener('appStateChange', ({ isActive }) => !isActive && pause()).catch(() => {});
 
 // Arrière-plan : pause du run, boucle arrêtée. Retour : le menu pause attend le joueur.
 document.addEventListener('visibilitychange', () => {

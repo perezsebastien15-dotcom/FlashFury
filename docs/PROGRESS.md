@@ -1,5 +1,30 @@
 # Avancement — FLASH FURY
 
+## Phase 10 — Équilibrage et polish (2026-12-02) ✅
+
+**Fait**
+- **Overlay debug** (spec §12) : F3, ou trois appuis rapides dans le coin haut gauche. Il affiche fps, qualité, et l'occupation de chaque pool (ennemis, tirs, gouttes, dangers, objets, effets, chiffres).
+- **Qualité auto** : sous 45 fps pendant 3 s de jeu, passage en qualité basse pour la session : moins de particules, pas de secousse, résolution 1. Ce n'est pas écrit dans la sauvegarde. Seuils dans `game.json` → `autoQuality`.
+- **Bug corrigé** : dans l'arène du Salon, les ennemis naissaient collés au mur, parfois sur le joueur acculé. Ils apparaissent maintenant sur le bord de l'arène, au plus loin du joueur. L'arène est aussi agrandie (760 → 1100).
+- **Passe d'équilibrage** avec un bot (`tests/balance.test.ts`, lancé à la main : `BALANCE=1 npx vitest run tests/balance.test.ts`, options `MAPS=`, `CHARS=`, `TRACE=1`). Le bot fuit les ennemis, ramasse l'encre et les coffres et choisit ses upgrades.
+  - Avant : le bot mourait vers 5:30 partout. Son PV fondait dès la 1re minute face aux crânes. La Pin-up tuait 3× plus que le Marin. Il mourait en 48 s dans le Salon (bug ci-dessus).
+  - Réglages : crânes 6 → 4 dégâts, chauves-souris 4 → 3, serpents 8 → 6, panthères 8 → 6 (bond 340 → 300), épines de la Rose 8 → 4, aimant de base 70 → 90, Ancre plus rapide au début (recharge 2,2 → 1,7 s, dégâts 14 → 18).
+  - Après, sans aucun achat en boutique : le bot tient de 6 à 10 min, sur toutes les maps, avec le Marin comme avec la Pin-up. Le Salon est un peu plus dur, le Cimetière un peu plus facile. Un joueur, avec la boutique, doit atteindre les boss.
+
+**Reste / connu**
+- L'équilibrage reste à affiner en jouant pour de vrai. Le bot est simple : il ne contourne pas les bonds des panthères.
+- Pas de preset « console » (plafond d'ennemis) : la qualité auto devrait suffire, à vérifier sur la console.
+
+## Phase 9 — APK (2026-12-02) ✅
+
+**Fait**
+- Déjà en place (phases 1-2) : Capacitor, écran toujours allumé, plein écran immersif, encoche, appui long de la WebView coupé, workflow GitHub qui construit l'APK debug à chaque push et PR (pré-release `apk-main` / `apk-pr-N` et notification ntfy).
+- **Haptique** (`@capacitor/haptics`, plugin officiel Capacitor, ajouté pour la spec §3) : vibration légère au level up, moyenne au coffre, forte au dégât subi. La manette vibre aussi. Désactivable dans les Réglages (Vibrations).
+- **Cycle de vie Android** (`@capacitor/app`, plugin officiel) : le bouton retour d'Android fait Retour dans le jeu (pause en run, retour au titre dans les menus, quitte depuis le titre). Appli mise de côté = pause, en plus de `visibilitychange`.
+
+**Reste / connu**
+- Pas d'APK release signée pour le Play Store : il faudrait une clé de release dans les secrets GitHub (jamais committée). L'APK debug, toujours signée avec la même clé, s'installe et se met à jour.
+
 ## Phase 8 — DA et juice (2026-12-02) ✅
 
 **Fait**

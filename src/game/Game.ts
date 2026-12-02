@@ -286,7 +286,23 @@ export class Game {
     return Math.hypot(this.view.w, this.view.h) / 2 + GAME.spawnMargin;
   }
   private ring(angle: number, r = this.ringRadius()) {
-    return { x: this.clampArena(this.player.x + Math.cos(angle) * r), y: this.clampArena(this.player.y + Math.sin(angle) * r) };
+    const p = this.player;
+    let [x, y] = [p.x + Math.cos(angle) * r, p.y + Math.sin(angle) * r];
+    const a = this.map.arena;
+    if (a && (Math.abs(x) > a || Math.abs(y) > a)) {
+      // Salon : hors de l'arène, on apparaît sur son bord, au plus loin du joueur parmi quelques tirages (collé au
+      // mur, l'ennemi naissait sur le joueur acculé).
+      let best = -1;
+      for (let k = 0; k < 6; k++) {
+        const t = this.rng() * 8 * a;
+        const u = (t % (2 * a)) - a;
+        const side = Math.floor(t / (2 * a));
+        const [bx, by] = side === 0 ? [u, -a] : side === 1 ? [a, u] : side === 2 ? [-u, a] : [-a, -u];
+        const d = (bx - p.x) ** 2 + (by - p.y) ** 2;
+        if (d > best) [best, x, y] = [d, bx, by];
+      }
+    }
+    return { x, y };
   }
 
   // Salon : arène fermée, carré de demi-côté `arena` autour de l'origine. Ailleurs : carte infinie.

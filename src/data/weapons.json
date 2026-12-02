@@ -6,7 +6,7 @@
   },
   "ancre": {
     "kind": "anchor", "sprite": "anchor",
-    "base": { "damage": 14, "cooldown": 2.2, "amount": 1, "burst": 0.2, "speed": 300, "life": 1.4, "radius": 14, "pierce": 255, "knock": 60, "hitCd": 0.5, "range": 500 },
+    "base": { "damage": 18, "cooldown": 1.7, "amount": 1, "burst": 0.2, "speed": 320, "life": 1.4, "radius": 14, "pierce": 255, "knock": 60, "hitCd": 0.5, "range": 500 },
     "levels": [{}, { "damage": 18 }, { "amount": 2 }, { "radius": 18 }, { "damage": 24 }, { "cooldown": 1.8 }, { "amount": 3 }, { "damage": 32 }]
   },
   "hirondelles": {

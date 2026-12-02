@@ -1,6 +1,6 @@
 {
   "port": { "duration": 1200, "waves": "port", "ground": "0xffffff", "decor": { "cell": 230, "chance": 0.45, "sprites": ["deco_barrel", "deco_rope", "deco_gull", "deco_gull"] } },
-  "salon": { "duration": 1200, "waves": "salon", "ground": "0xf7dfc6", "arena": 760, "decor": { "cell": 210, "chance": 0.4, "sprites": ["deco_armchair", "deco_frame"] } },
+  "salon": { "duration": 1200, "waves": "salon", "ground": "0xf7dfc6", "arena": 1100, "decor": { "cell": 210, "chance": 0.4, "sprites": ["deco_armchair", "deco_frame"] } },
   "cimetiere": { "duration": 1200, "waves": "cimetiere", "ground": "0xe4ddcb", "fog": { "every": 0.1, "length": 0.05, "radius": 240 }, "decor": { "cell": 200, "chance": 0.55, "sprites": ["deco_cross", "deco_grave", "deco_grave"] } },
   "bayou": { "duration": 1200, "waves": "bayou", "ground": "0xe3e6c8", "water": { "cell": 300, "chance": 0.35, "radius": 120, "slow": 0.55 }, "decor": { "cell": 190, "chance": 0.5, "sprites": ["deco_cypress", "deco_reed", "deco_firefly"] } }
 }
