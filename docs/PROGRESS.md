@@ -1,5 +1,10 @@
 # Avancement — FLASH FURY
 
+## Retouches de la planche des items n°2 (2026-12-02) ✅
+- Rose éternelle : rose dorée (`aura_gold`) ; Couronne de crânes : crânes jaunes à flammes rouges, sans couronne (`skullgold`) ; Baiser fatal : empreinte de lèvres (`kiss`).
+- Objet « aimant » : fer à cheval rouge au lieu de la boussole (spec §4 mise à jour).
+- Faucheuse : lame de faux deux fois plus grande.
+
 ## Retouches de la planche des items n°1 (2026-12-02) ✅
 - **Boss en pantins corps entier**, animés comme le joueur (bras et jambes qui balancent en marchant, regard vers le joueur, flash blanc au coup) : Kraken (tentacules = membres), Tatoueur fou (tignasse, lunettes, dermographe géant), Calavera (tête de mort en sucre, roses, robe), Baron du Bayou (haut-de-forme, canne, cigare), Faucheuse (capuche, robe, faux). Pièces dessinées à 120 px avec marge (`BOSS_PX`, `BOSS_PAD`) ; 4 pantins de boss préparés dans `Scene` ; le sprite fixe du Book est le pantin au repos.
 - **Tatoueur** : banane rockabilly, débardeur, bras tatoués, boucle d'oreille (plus de casquette, ne ressemble plus au Biker). Gabarit : option `arms` (dessin en plus sur les bras).

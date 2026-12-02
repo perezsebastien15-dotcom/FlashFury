@@ -111,7 +111,7 @@ Un tatoueur maudit s'est fait voler ses flashs. Les motifs prennent vie et défe
 ### Drops & objets au sol
 - **Coffre** (lâché par élites et boss) : 1, 3 ou 5 upgrades, avec animation de roulette tattoo (aiguilles qui tournent). Si une évolution est possible, le coffre de boss la donne en priorité.
 - **Poulet rôti → Cœur sacré** : soin 30 PV.
-- **Aimant → Boussole de marin** : attire toute l'XP de la map.
+- **Aimant** (fer à cheval) : attire toute l'XP de la map.
 - **Bombe → Flash** : tue tous les ennemis à l'écran (hors boss).
 - **Pièces → Doublons** : monnaie méta.
 - Objets posés sur la map à intervalles (lanternes/braseros cassables qui lâchent ces objets).
