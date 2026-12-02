@@ -41,8 +41,8 @@ export const RIG = [['lb', 45.5, 70, 1], ['lf', 54.5, 70, -1], ['ab', 37, 57, -1
 export const RIG_SCALE = 0.48;
 type RigPart = (typeof RIG)[number][0];
 // 'none' : pièce absente (col, foulard).
-type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; legs: string; band: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string; hair: string };
-type Look = { pal: Partial<Pal>; hat: (p: Pal, o: string) => string; face?: (p: Pal, o: string) => string; body?: (p: Pal, o: string) => string; mustache?: boolean };
+type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; legs: string; band: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string; hair: string; sleeve?: string; glove?: string };
+type Look = { pal: Partial<Pal>; hat: (p: Pal, o: string) => string; face?: (p: Pal, o: string) => string; body?: (p: Pal, o: string) => string; torso?: (p: Pal, o: string) => string; mustache?: boolean };
 const BASE: Pal = { line: C.ink, lw: 4.5, shirt: C.paper, collar: C.navy, stripe: C.paper, legs: C.navy, band: C.navy, cap: C.paper, skin: C.skin, scarf: C.red, shoe: C.ink, cheek: C.red, hair: C.ink };
 const LOOKS: Record<keyof typeof CHARACTERS, Look> = {
   marin: {
@@ -50,11 +50,17 @@ const LOOKS: Record<keyof typeof CHARACTERS, Look> = {
     mustache: true,
     hat: (p, o) => `<path d="M31 25.5Q34 11 50 10Q65 11 67 23.5Q50 19 31 25.5Z" fill="${p.cap}" ${o}/><path d="M28.5 26Q50 18.5 70.5 23.5L71 28.5Q50 23.5 29 31Z" fill="${p.cap}" ${o}/>`,
   },
+  // Pin-up glamour années 40 (archétype, pas un perso existant) : rousse à la mèche sur l'œil, fourreau vert pailleté.
   pinup: {
-    pal: { shirt: C.red, collar: 'none', legs: C.skin, band: C.red, scarf: 'none', shoe: C.red, cap: C.red, stripe: C.paper },
-    hat: (p, o) => `<circle cx="30" cy="30" r="7" fill="${p.hair}" ${o}/><path d="M30 31Q27 9 50 9Q73 9 70 31Q66 20 50 19Q34 20 30 31Z" fill="${p.hair}" ${o}/>` +
-      `<path d="M33 19Q50 9 67 19L65 23Q50 15 35 23Z" fill="${p.cap}" ${o}/><path d="M64 15L74 9L72 19ZM64 15L70 24L62 20Z" fill="${p.cap}" ${o}/><circle cx="44" cy="16" r="1.4" fill="${p.stripe}"/><circle cx="54" cy="15" r="1.4" fill="${p.stripe}"/>`,
-    face: (p) => `<path d="M53 44Q57 41 61 44Q57 47 53 44Z" fill="${p.cheek}" stroke="${p.line}" stroke-width="1.5"/><path d="M50 31L52 29M59 31L60 28.5" stroke="${p.line}" stroke-width="1.5"/>`,
+    pal: { shirt: C.skin, sleeve: C.skin, glove: C.paper, legs: C.skin, collar: 'none', scarf: 'none', shoe: C.red, hair: C.red, cheek: C.red, band: C.green, stripe: C.gold },
+    torso: (p, o) => `<path d="M36 57Q50 50 64 57L62 61H38Z" fill="${p.skin}" ${o}/>` +
+      `<path d="M38 59Q44 55 50 59.5Q56 55 62 59Q61 64 57 68Q63 77 66 88Q50 92 34 88Q37 77 43 68Q39 64 38 59Z" fill="${p.band}" ${o}/>` +
+      `<path d="M55 73L61 88H55.5Z" fill="${p.skin}" stroke="${p.line}" stroke-width="2" stroke-linejoin="round"/>` +
+      `<g fill="${p.stripe}"><circle cx="45" cy="62" r="1"/><circle cx="54" cy="63" r="1"/><circle cx="49" cy="70" r="1"/><circle cx="43" cy="78" r="1"/><circle cx="50" cy="82" r="1"/><circle cx="40" cy="85" r="1"/><circle cx="58" cy="66" r="1"/><circle cx="47" cy="75" r="1"/></g>`,
+    hat: (p, o) => `<path d="M31 61Q22 58 25 50Q19 44 24 37Q20 28 28 22Q30 13 40 12Q47 6 57 9Q67 8 69 15Q75 19 71 26Q66 20 58 21Q54 26 55 31Q56 38 49 43Q46 46 45 50Q47 56 42 58Q40 64 34 63Q32 64 31 61Z" fill="${p.hair}" ${o}/>` +
+      `<path d="M36 19Q44 14 53 15M29 31Q27 38 31 44M33 48Q32 54 37 57M47 24Q49 32 44 40M40 30Q42 26 46 24" stroke="${p.line}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    face: (p) => `<path d="M54 44.5Q57 42 59.5 43.5Q62 42 64 44.5Q61 48 59 47.5Q56 48 54 44.5Z" fill="${C.red}" stroke="${p.line}" stroke-width="1.4" stroke-linejoin="round"/><path d="M54.5 44.6Q59 45.5 63.5 44.6" stroke="${p.line}" stroke-width="0.8" fill="none"/>` +
+      `<path d="M57.5 32Q61 30.5 64.5 32.5M64 32L66.5 30M63 31.2L64.6 29" stroke="${p.line}" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="66" cy="44" r="0.8" fill="${p.line}"/>`,
   },
   biker: {
     pal: { shirt: C.ink, collar: C.ink, stripe: C.gold, band: C.ink, scarf: 'none', cap: C.red, legs: C.navy },
@@ -90,8 +96,8 @@ function charSvg(look: Look, p: Pal): Record<RigPart, string> {
   return {
     lb: `<path d="M41 69L38 87H51L50 69Z" fill="${p.legs}" ${o}/><ellipse cx="43.5" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>${stripes}`,
     lf: `<path d="M50 69L49 87H62L59 69Z" fill="${p.legs}" ${o}/><ellipse cx="57" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
-    ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.skin}" ${o}/>`,
-    bd: `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.band}" ${o}/>` +
+    ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.glove ?? p.skin}" ${o}/>`,
+    bd: (look.torso ? look.torso(p, o) : `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.band}" ${o}/>`) +
       (look.body ? look.body(p, o) : '') +
       (has(p.collar) ? `<path d="M37 53L50 65L63 53L58 50.5L50 58L42 50.5Z" fill="${p.collar}" ${o}/><path d="M40 53.5L50 62.5L60 53.5" stroke="${p.stripe}" stroke-width="1.6" fill="none"/>` : '') +
       (has(p.scarf) ? `<path d="M48.5 63L45.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M51.5 63L54.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M45.5 59H54.5L50 64Z" fill="${p.scarf}" ${o}/>` : '') +
@@ -101,7 +107,7 @@ function charSvg(look: Look, p: Pal): Record<RigPart, string> {
       (look.mustache ? `<path d="M47 46Q43 46 42.5 42Q46 44.5 50 43.5Q55 41 57 43Q59 41 64 43.5Q67.5 44.5 70 41.5Q69.5 46 64.5 46.5Q59.5 46.5 57 45Q54 47 47 46Z" fill="${p.line}"/>` : '') +
       (look.face ? look.face(p, o) : '') +
       look.hat(p, o),
-    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${C.red}"/>`,
+    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${C.red}"/>`,
   };
 }
 const rigSvg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 100 100">${inner}</svg>`;

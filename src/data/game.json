@@ -19,11 +19,11 @@
   },
   "gems": [
     {
-      "min": 25,
+      "min": 10,
       "sprite": "gem_red"
     },
     {
-      "min": 5,
+      "min": 3,
       "sprite": "gem_blue"
     },
     {

@@ -77,7 +77,7 @@ export function runStats(m: Meta, character: keyof typeof CHARACTERS): PlayerSta
   return s;
 }
 
-export const runDoublons = (r: RunRecord) => Math.round((r.gold + (r.time / 60) * GAME.meta.perMinute + r.kills / GAME.meta.killsPerDoublon) * r.greed);
+export const runDoublons = (r: Pick<RunRecord, 'gold' | 'time' | 'kills' | 'greed'>) => Math.round((r.gold + (r.time / 60) * GAME.meta.perMinute + r.kills / GAME.meta.killsPerDoublon) * r.greed);
 
 const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])];
 
