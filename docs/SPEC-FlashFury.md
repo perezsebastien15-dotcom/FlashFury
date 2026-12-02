@@ -100,7 +100,7 @@ Un tatoueur maudit s'est fait voler ses flashs. Les motifs prennent vie et défe
 - Dégâts de contact avec frames d'invulnérabilité joueur (0,5 s).
 
 ### XP & niveaux
-- Les ennemis lâchent des **gouttes d'encre** : noire (1 XP), bleue (5), rouge (25).
+- Les ennemis lâchent des **gouttes d'encre** : noire (1–2 XP : menu fretin), bleue (3–9), rouge (10+ : costauds, élites, boss, gouttes fusionnées).
 - Au-delà de 400 gouttes au sol, fusion automatique des plus éloignées en une grosse goutte (perf).
 - Courbe : `xpRequis(n) = 5 + (n-1) * 10` jusqu'au niv. 20, puis `+13` par niveau, puis `+16` après 40.
 - **Level up** : pause, 3 choix (4 avec un passif dédié). Contenu possible : nouvelle arme, niveau d'arme, nouveau passif, niveau de passif.

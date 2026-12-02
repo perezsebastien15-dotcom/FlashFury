@@ -1,6 +1,7 @@
 import { type Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import GAME from '../data/game.json';
 import { ENEMY_IDS, type Game } from '../game/Game';
+import { runDoublons } from '../game/meta';
 import { gearSprite, isEvolution } from '../game/stats';
 import { t, type TextKey } from '../i18n';
 import type { TouchControls } from '../input/TouchControls';
@@ -61,7 +62,8 @@ export class Hud {
     const s = Math.floor(game.time);
     set(this.clock, `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     this.clock.position.set(w / 2, 20);
-    set(this.kills, `☠ ${game.kills}   ● ${game.gold}`);
+    // Doublons que le run rapporterait maintenant (pièces + temps + kills, × cupidité) : le compteur vit.
+    set(this.kills, `☠ ${game.kills}   ● ${runDoublons({ gold: game.gold, time: game.time, kills: game.kills, greed: game.stats.greed })}`);
     this.kills.position.set(w - 70, 22); // laisse la place au bouton pause
     this.drawBoss(game, w);
     this.inv.position.set(12, 52);

@@ -20,5 +20,5 @@
     { "at": 0.5, "enemy": "kraken", "hp": 1 },
     { "at": 0.75, "enemy": "kraken", "hp": 2 }
   ],
-  "props": { "every": 0.025, "max": 3, "enemy": "brazier" }
+  "props": { "every": 0.025, "max": 3, "enemy": "barrel" }
 }

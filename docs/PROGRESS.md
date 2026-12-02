@@ -1,5 +1,13 @@
 # Avancement — FLASH FURY
 
+## Retours de playtest n°1 (2026-12-02) ✅
+- **Gouttes d'encre** : seuils de couleur revus (`game.json` → `gems`) : noire 1–2 XP, bleue 3–9, rouge 10+. Avant, presque tout le menu fretin donnait du noir. Spec §4 mise à jour.
+- **Doublons au HUD** : le compteur affiche ce que le run rapporterait maintenant (pièces + temps + kills, × cupidité, même formule que l'écran de fin). Avant il ne comptait que les pièces, donc restait à 0.
+- **Le Port** : les tonneaux sont maintenant les objets cassables (ennemi `barrel`, lâche poulet/pièce/aimant/bombe) ; le décor n'a plus que des planches de quai estompées et des mouettes. Corde (le « halo jaune ») supprimée.
+- **Pin-up** redessinée : rousse glamour années 40 (mèche sur l'œil, fourreau vert pailleté fendu, gants blancs). Archétype, pas un perso existant. Le gabarit des persos accepte maintenant un torse sur mesure (`torso`) et des couleurs de manches/gants.
+- **Panthère** redessinée : gueule ouverte, crocs, reflets papier, œil doré.
+- Limite connue : la pin-up reste un chibi (gabarit commun). Pour une silhouette élancée, il faudra un dessin dans `assets/custom/` ou un gabarit dédié.
+
 ## Phase 10 — Équilibrage et polish (2026-12-02) ✅
 
 **Fait**
