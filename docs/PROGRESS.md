@@ -1,5 +1,28 @@
 # Avancement — FLASH FURY
 
+## Phase 8 — DA et juice (2026-12-02) ✅
+
+**Fait**
+- **Sprites SVG** dans `assets/svg/<clé>.svg` (53 fichiers) : les 10 ennemis, les 5 boss agrandis (112–128 px), les icônes des 12 armes, les objets, les **12 passifs** (HUD et Book) et le décor des maps. Contours noirs épais, aplats, ombrage en dotwork, palette stricte.
+- **Atlas unique** (`render/atlas.ts`) : SVG rastérisés au lancement par le parseur de Pixi. **Un PNG `assets/custom/<clé>.png` écrase le sprite généré de même clé** (même case, image ajustée). Écart à la spec : pas de script `scripts/build-atlas.ts` ni de lib de rastérisation (le parseur de Pixi suffit, aucune dépendance ajoutée).
+- **6 persos dessinés** : un gabarit pantin paramétré (palette, coiffe, visage, détails) : Marin (bachi), Pin-up (bandana à pois, rouge à lèvres), Biker (bandana, lunettes, barbe), Tatoueur (casquette à l'envers, tablier), Sorcière vaudou (haut-de-forme, visage peint), Prisonnier (rayures). Portraits sur l'écran de choix.
+- **Décor des maps** sans collision, placé par hachage : tonneaux, cordages et mouettes (Port), fauteuils et cadres de flashs (Salon), croix et tombes (Cimetière), cyprès, roseaux et lucioles (Bayou).
+- **Juice** (spec §11) : chiffres de dégâts (60 au plus, critiques en rouge plus gros, désactivables), flash blanc sur l'ennemi touché, éclaboussure d'encre à la mort, secousse d'écran sur les explosions et les boss (désactivable, coupée en qualité basse), hit-stop de 50 ms à la mort d'un boss, roulette d'aiguilles à l'ouverture du coffre. Réglages dans `game.json` → `juice`.
+- **SFX** synthétisés en Web Audio (`audio/sfx.ts`, réglages dans `data/sfx.json`) : tir, coup, kill, goutte, dégât subi, coffre, level up, alerte de boss, explosion, évolution, mort de boss. Écart minimum par son, volume des Réglages, son débloqué au premier geste.
+- **HUD** : barre d'XP en banderole que l'encre remplit, icônes des passifs avec leur niveau.
+- **Écran de fin détaillé** : temps, niveau, kills, doublons, **dégâts par arme** (une évolution compte aussi son arme d'avant), nouveaux succès.
+- Tests : chiffres de dégâts plafonnés, flash, sons, dégâts par arme (poison compris), juice de mort de boss, décor déterministe. 101 tests.
+
+**Perf mesurée** (Chromium headless, rendu logiciel, 500 ennemis, 3 armes max) : 42 fps contre 45 avant la phase, soit environ 7 % pour le juice. À vérifier sur ton Android.
+
+**Reste / connu**
+- Pas de musique (spec : « optionnelle »).
+- Retour haptique : phase 9 (Capacitor Haptics).
+- Remplacement par un PNG de `assets/custom/` pas essayé avec un vrai dessin (dossier pas touché, c'est le tien).
+- Les sons n'ont été vérifiés que sans erreur, pas à l'oreille.
+
+**Tester** : lancer un run avec chaque perso ; le Book montre les sprites ; pour un PNG perso, déposer `assets/custom/skull.png` (même clé que `assets/svg/skull.svg`).
+
 ## Phase 7 — Méta-progression (2026-12-02) ✅
 
 **Fait**

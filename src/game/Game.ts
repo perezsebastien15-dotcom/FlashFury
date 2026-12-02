@@ -9,7 +9,7 @@ import SALON from '../data/waves/salon.json';
 import { Pool } from './entities/Pool';
 import { type Choice, drawChoices } from './levelup';
 import { readyEvolutions } from './evolutions';
-import { type Fog, inWater, type Water } from './mapfx';
+import { type Decor, type Fog, inWater, type Water } from './mapfx';
 import type { RunRecord } from './meta';
 import { addStats, BASE_STATS, effective, type EvolutionId, EVOLUTIONS, GEAR_IDS, type GearId, isEvolution, maxLevel, PASSIVE_IDS, type PassiveId, playerStats, type PlayerStats, WEAPON_IDS, type WeaponId, weaponKind, type WeaponKind, type WeaponStats } from './stats';
 import { SpatialHash } from './systems/SpatialHash';
@@ -77,7 +77,7 @@ const BOSS_ATTACKS = ENEMY_DEFS.map((d) => (d.boss?.attacks ?? []).map((a) => AT
 export { WEAPON_IDS };
 
 const WAVES: Record<string, Waves> = { port: PORT as Waves, salon: SALON as Waves, cimetiere: CIMETIERE as Waves, bayou: BAYOU as Waves };
-type MapDef = { duration: number; waves: string; ground: string; arena?: number; fog?: Fog; water?: Water };
+type MapDef = { duration: number; waves: string; ground: string; arena?: number; fog?: Fog; water?: Water; decor?: Decor };
 
 export type MapId = keyof typeof MAPS;
 export type CharacterId = keyof typeof CHARACTERS;
@@ -106,6 +106,11 @@ const P_CHEST = 0;
 export const FX_BOLT = 0; // éclair (x, y) → (x2, y2)
 export const FX_WHIP = 1; // coup de fouet : rectangle de coin (x, y), largeur x2 (signée), hauteur y2
 export const FX_BURST = 2; // explosion de centre (x, y), rayon x2
+export const FX_SPLASH = 3; // éclaboussure d'encre à la mort, centre (x, y), rayon x2
+
+// Sons du pas (Game.sounds[id] = nombre de fois) : le jeu les joue puis remet à zéro. Ordre = data/sfx.json.
+export const SFX = ['shot', 'hit', 'kill', 'gem', 'hurt', 'chest', 'levelup', 'warn', 'blast', 'evolve', 'boss'] as const;
+const [S_SHOT, S_HIT, S_KILL, S_GEM, S_HURT, S_CHEST, S_LEVELUP, S_WARN, S_BLAST, S_EVOLVE, S_BOSS] = SFX.map((_, i) => i);
 
 export interface Input {
   moveX: number; // longueur ≤ 1
@@ -175,12 +180,18 @@ export class Game {
   inventoryVersion = 0; // change à chaque gain d'objet : le HUD redessine l'inventaire
   // r : rayon (×2 en élite) ; slow : s de ralentissement ; kx/ky : recul ; mark : explosion à la mort (Poupée) ;
   // t / phase / dx,dy : minuteur, étape et direction figée du déplacement (bond, charge, tirs).
-  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy', 'hpMax', 'psn', 'psnT', 'charm'] as const);
+  readonly enemies = new Pool(GAME.enemyMax, ['x', 'y', 'px', 'py', 'hp', 'type', 'uid', 'dead', 'slow', 'kx', 'ky', 'mark', 'r', 'elite', 't', 'phase', 'dx', 'dy', 'hpMax', 'psn', 'psnT', 'charm', 'flash'] as const);
   readonly projectiles = new Pool(GAME.projectileMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'age', 'damage', 'radius', 'pierce', 'lastHit', 'weapon', 'kind', 'knock', 'slow', 'hitCd', 'ang', 'orbit', 'turn', 'range', 'bounce'] as const);
   readonly hazards = new Pool(GAME.hazardMax, ['x', 'y', 'px', 'py', 'vx', 'vy', 'life', 'max', 'radius', 'damage', 'kind', 'arg', 'src'] as const);
   readonly gems = new Pool(GAME.gemMax, ['x', 'y', 'px', 'py', 'value', 'pulled'] as const);
   readonly pickups = new Pool(GAME.pickupMax, ['x', 'y', 'kind'] as const);
   readonly fx = new Pool(256, ['x', 'y', 'x2', 'y2', 'life', 'max', 'kind'] as const);
+  // Juice (spec §11) : chiffres de dégâts (60 au plus), secousse, hit-stop, sons ; rien n'influe sur la partie.
+  readonly numbers = new Pool(GAME.juice.numbers, ['x', 'y', 'v', 'crit', 'life'] as const);
+  shake = 0; // amplitude de la secousse d'écran (unités monde), amortie
+  hitStop = 0; // s de gel demandées (mort d'un boss) : le jeu les consomme en temps réel
+  readonly sounds = new Uint8Array(SFX.length);
+  readonly damageBy = new Float64Array(W); // dégâts infligés par arme (écran de fin)
   readonly found = new Int32Array(GAME.enemyMax); // résultat des requêtes de la grille (aussi pour les armes)
   private readonly aoe = new Int32Array(GAME.enemyMax); // à part : hitCircle peut être appelé pendant un parcours de found
   private readonly one = new Int32Array(1); // uid à exclure (ricochet)
@@ -362,7 +373,7 @@ export class Game {
     e.type[i] = type;
     this.seen[type] = 1;
     e.uid[i] = this.uid = (this.uid % 0xffffff) + 1; // exact en Float32 jusqu'à 2^24
-    e.dead[i] = e.slow[i] = e.kx[i] = e.ky[i] = e.mark[i] = e.phase[i] = e.psnT[i] = e.charm[i] = 0;
+    e.dead[i] = e.slow[i] = e.kx[i] = e.ky[i] = e.mark[i] = e.phase[i] = e.psnT[i] = e.charm[i] = e.flash[i] = 0;
     e.t[i] = this.rng() * (def.every ?? def.rest ?? 1); // déphasés : pas tous les tirs au même instant
     this.aim(i);
     if (isProp(type)) this.props++;
@@ -560,6 +571,7 @@ export class Game {
 
   // Lance l'attaque a du boss i : seulement ses zones d'avertissement, la suite à leur expiration (resolveAttack).
   private launchAttack(i: number, a: number) {
+    this.sounds[S_WARN]++;
     const atk = ATTACKS[a];
     const p = this.player;
     const e = this.enemies.f;
@@ -592,6 +604,8 @@ export class Game {
       const rr = r + p.radius;
       if (atk.damage && (p.x - x) ** 2 + (p.y - y) ** 2 < rr * rr && p.iframes <= 0 && !this.stress) this.hurt(atk.damage);
       this.addFx(FX_BURST, x, y, r, 0, 0.3);
+      this.shake = Math.max(this.shake, GAME.juice.shakeBlast);
+      this.sounds[S_BLAST]++;
       if (atk.trail) this.addHazard(H_TRAIL, x, y, 0, 0, atk.trail, r, 0);
     }
     if (atk.type === 'teleport') {
@@ -648,6 +662,7 @@ export class Game {
   private hurt(damage: number) {
     const p = this.player;
     this.firstHit = Math.min(this.firstHit, this.time);
+    this.sounds[S_HURT]++;
     p.hp -= Math.max(1, damage - p.armor);
     p.iframes = GAME.iframes;
   }
@@ -667,6 +682,7 @@ export class Game {
       w.burst = ALL_AT_ONCE.has(w.kind) ? 0 : w.burst - 1;
       w.burstCool += w.s.burst;
       fireWeapon(this, w, shot);
+      this.sounds[S_SHOT]++;
     }
   }
 
@@ -726,7 +742,21 @@ export class Game {
     if (this.hitCd[k] > this.time) return false;
     this.hitCd[k] = this.time + cd;
     const w = this.byWi[wi];
-    e.hp[j] -= this.rng() < this.stats.crit + (w ? w.s.crit : 0) ? damage * GAME.critMul : damage;
+    const crit = this.rng() < this.stats.crit + (w ? w.s.crit : 0);
+    const dmg = crit ? damage * GAME.critMul : damage;
+    e.hp[j] -= dmg;
+    this.damageBy[wi] += dmg;
+    e.flash[j] = GAME.juice.flash;
+    this.sounds[S_HIT]++;
+    const n = this.numbers.add();
+    if (n >= 0) {
+      const nf = this.numbers.f;
+      nf.x[n] = e.x[j] + (this.rng() - 0.5) * e.r[j];
+      nf.y[n] = e.y[j] - e.r[j];
+      nf.v[n] = dmg;
+      nf.crit[n] = +crit;
+      nf.life[n] = GAME.juice.numberLife;
+    }
     if (knock && !e.elite[j] && !isProp(e.type[j]) && !isBoss(e.type[j])) {
       const dx = e.x[j] - fromX;
       const dy = e.y[j] - fromY;
@@ -865,10 +895,13 @@ export class Game {
   private afflictions() {
     const e = this.enemies.f;
     const kiss = this.weapons.find((w) => w.s.charm);
+    const venom = this.weapons.find((w) => w.s.poison);
     for (let i = 0; i < this.enemies.count; i++) {
+      if (e.flash[i] > 0) e.flash[i] -= STEP;
       if (e.dead[i]) continue;
       if (e.psnT[i] > 0) {
         e.psnT[i] -= STEP;
+        if (venom) this.damageBy[venom.wi] += e.psn[i] * STEP;
         if ((e.hp[i] -= e.psn[i] * STEP) <= 0) e.dead[i] = 1;
       }
       if (e.charm[i] <= 0) continue;
@@ -911,6 +944,8 @@ export class Game {
         e.dead[i] = 2; // a explosé
         this.hitCircle(e.x[i], e.y[i], doll!.s.radius, doll!.wi, e.mark[i], 0);
         this.addFx(FX_BURST, e.x[i], e.y[i], doll!.s.radius, 0, 0.3);
+        this.shake = Math.max(this.shake, GAME.juice.shakeBlast * 0.5);
+        this.sounds[S_BLAST]++;
         again = true;
       }
     }
@@ -922,6 +957,13 @@ export class Game {
         this.dropPickup(PICKUP_KINDS.indexOf(weighted(GAME.pickups.drops, this.rng).kind as PickupKind), e.x[i], e.y[i]);
       } else {
         this.kills++;
+        this.sounds[S_KILL]++;
+        this.addFx(FX_SPLASH, e.x[i], e.y[i], e.r[i], 0, GAME.juice.splash);
+        if (isBoss(e.type[i])) {
+          this.shake = Math.max(this.shake, GAME.juice.shakeBoss);
+          this.hitStop = GAME.juice.hitStop;
+          this.sounds[S_BOSS]++;
+        }
         if (def.xp) this.dropGem(e.x[i], e.y[i], def.xp * (e.elite[i] ? GAME.elite.xp : 1));
         if (e.type[i] === REAPER) this.reaperKills++;
         if (isBoss(e.type[i]) && !this.bossesKilled.includes(ENEMY_IDS[e.type[i]])) this.bossesKilled.push(ENEMY_IDS[e.type[i]]);
@@ -974,6 +1016,7 @@ export class Game {
       const d = Math.hypot(dx, dy);
       if (d < GAME.pickupRadius + p.radius) {
         this.gainXp(g.value[i] * this.stats.growth);
+        this.sounds[S_GEM]++;
         this.gems.kill(i);
         continue;
       }
@@ -1009,18 +1052,22 @@ export class Game {
       const [hw, hh] = [this.view.w / 2, this.view.h / 2];
       for (let i = 0; i < this.enemies.count; i++) if (!isProp(e.type[i]) && !isBoss(e.type[i]) && Math.abs(e.x[i] - p.x) < hw && Math.abs(e.y[i] - p.y) < hh) e.dead[i] = 1;
       this.addFx(FX_BURST, p.x, p.y, hw, 0, 0.5);
+      this.shake = Math.max(this.shake, GAME.juice.shakeBoss);
+      this.sounds[S_BLAST]++;
     }
   }
 
   // Coffre : 1, 3 ou 5 récompenses. Une évolution prête passe en premier (spec §6), le reste est pris au hasard dans
   // ce qu'on possède (Pièces d'or si tout est au max). Le run attend que main montre chestRewards, puis le remette à null.
   openChest() {
+    this.sounds[S_CHEST]++;
     const n = weighted(GAME.chest.rolls, this.rng).count;
     const got: Choice[] = [];
     const ready = readyEvolutions([...this.weapons, ...this.passives]);
     if (ready.length) {
       const id = ready[Math.floor(this.rng() * ready.length)];
       this.evolve(id);
+      this.sounds[S_EVOLVE]++;
       got.push({ kind: 'evolution', id });
     }
     while (got.length < n) {
@@ -1050,6 +1097,9 @@ export class Game {
   private ageFx() {
     const f = this.fx.f;
     for (let i = this.fx.count - 1; i >= 0; i--) if ((f.life[i] -= STEP) <= 0) this.fx.kill(i);
+    const n = this.numbers.f;
+    for (let i = this.numbers.count - 1; i >= 0; i--) if ((n.life[i] -= STEP) <= 0) this.numbers.kill(i);
+    this.shake = Math.max(0, this.shake - GAME.juice.shakeDecay * STEP);
   }
 
   gainXp(v: number) {
@@ -1058,6 +1108,7 @@ export class Game {
       this.xp -= this.xpNext;
       this.level++;
       this.pendingLevels++;
+      this.sounds[S_LEVELUP]++;
       this.xpNext = xpRequired(this.level);
       if (this.level % 10 === 0) this.refresh(); // palier du perso
     }

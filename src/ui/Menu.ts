@@ -9,7 +9,7 @@ import SHOP from '../data/shop.json';
 import type { Choice } from '../game/levelup';
 import { completesEvolution } from '../game/evolutions';
 import { ACHIEVEMENT_IDS, ACHIEVEMENTS, buy, canBuy, isUnlocked, lockedBy, refund, SHOP_IDS, type ShopId, shopPrice } from '../game/meta';
-import { EVOLUTION_IDS, gearSprite, type PlayerStats, WEAPON_IDS } from '../game/stats';
+import { EVOLUTION_IDS, gearSprite, isEvolution, type PlayerStats, WEAPON_IDS } from '../game/stats';
 import { fmtStat, statRows, upgradeLines } from './describe';
 import { t, type TextKey } from '../i18n';
 import { clonePad, DEFAULT_PAD, JOYSTICKS, type PadBindings, QUALITIES, RANGES, type Settings, settings } from '../settings';
@@ -27,6 +27,7 @@ export interface RunSummary {
   victory: boolean; // a tenu jusqu'à la Faucheuse
   reaperKills: number;
   doublons: number; // gagnés pendant le run
+  weapons: { id: string; damage: number }[]; // dégâts par arme, du plus fort au plus faible
   unlocked: string[]; // succès obtenus
 }
 
@@ -238,14 +239,16 @@ export class Menu {
       }
       case 'chest':
         // Les gains apparaissent l'un après l'autre (spec §4 ; la roulette d'aiguilles viendra avec le juice, phase 8).
-        html = `<h2 class="banner">${t('chest')}</h2>
-          <div class="cards">${data!.chest!.map((c, i) => `<div class="card reward${c.kind === 'passive' ? ' passive' : c.kind === 'evolution' ? ' evo' : ''}" style="animation-delay:${0.25 + i * 0.35}s">${cardBody(c, c.kind === 'passive' ? [{ id: c.id, level: c.level - 1 }] : [])}</div>`).join('')}</div>
+        // Roulette tattoo (spec §4) : les aiguilles tournent, puis les gains apparaissent l'un après l'autre.
+        html = `<h2 class="banner">${t('chest')}</h2><div class="roulette">${Array.from({ length: 8 }, (_, k) => `<img src="${this.icon('needle')}" alt="" style="transform:rotate(${k * 45}deg) translateX(34px)">`).join('')}</div>
+          <div class="cards">${data!.chest!.map((c, i) => `<div class="card reward${c.kind === 'passive' ? ' passive' : c.kind === 'evolution' ? ' evo' : ''}" style="animation-delay:${1.1 + i * 0.35}s">${cardBody(c, c.kind === 'passive' ? [{ id: c.id, level: c.level - 1 }] : [])}</div>`).join('')}</div>
           <div class="buttons">${btn('chestOk', t('chestOk'))}</div>`;
         break;
       case 'over': {
         const r = data!.summary!;
         html = `<h2 class="banner">${t(r.victory ? 'victory' : 'over')}</h2>
           <table><tr><td>${t('overTime')}</td><td>${clock(r.time)}</td></tr><tr><td>${t('overLevel')}</td><td>${r.level}</td></tr><tr><td>${t('overKills')}</td><td>${r.kills}</td></tr>${r.reaperKills ? `<tr><td>${t('overReapers')}</td><td>${r.reaperKills}</td></tr>` : ''}<tr><td>${t('overDoublons')}</td><td>${r.doublons}</td></tr></table>
+          ${r.weapons.length ? `<table class="dmg"><caption>${t('overDamage')}</caption>${r.weapons.map((w) => `<tr><td>${img(this.icon(gearSprite(w.id as never)), true)}</td><td>${t((isEvolution(w.id) ? `evo_${w.id}` : `w_${w.id}`) as TextKey)}</td><td>${Math.round(w.damage).toLocaleString('fr-FR')}</td></tr>`).join('')}</table>` : ''}
           ${r.unlocked.length ? `<p><b>${t('overUnlocked')}</b><br>${r.unlocked.map((a) => `${t(`a_${a}` as TextKey)} — ${rewardText(a)}`).join('<br>')}</p>` : ''}
           <div class="buttons">${btn('restart', t('replay'))}${btn('quit', t('toTitle'))}</div>`;
         break;
@@ -256,7 +259,7 @@ export class Menu {
             const c = CHARACTERS[id];
             const ok = isUnlocked(meta, 'character', id);
             return `<button type="button" class="card pick${ok ? '' : ' locked'}" data-go="pickChar" data-id="${id}"${ok ? '' : ' disabled'}>
-              <span class="card-name">${t(`ch_${id}` as TextKey)}</span>${img(this.icon(gearSprite(c.weapon as never)), ok)}
+              <span class="card-name">${t(`ch_${id}` as TextKey)}</span>${img(this.icon(`char:${id}`), ok)}
               <span class="card-desc">${t(`ch_${id}_desc` as TextKey)}</span><span class="card-up">${t(`w_${c.weapon}` as TextKey)}</span>
               ${ok ? '' : `<span class="card-lock">${t('unlockBy')}${t(`a_${lockedBy('character', id)}` as TextKey)}</span>`}</button>`;
           }).join('')}</div><div class="buttons">${btn('title', t('back'))}</div>`;
@@ -301,7 +304,7 @@ export class Menu {
         const enemies = ENEMY_IDS.filter((id) => ENEMY_MOVE[id] !== 'boss');
         html = `<h2 class="banner">${t('book')}</h2>${tabbed([t('bookWeapons'), t('bookPassives'), t('bookEnemies'), t('bookBosses')], [
           pane([...WEAPON_IDS.map((id): [string, string, string] => [`w:${id}`, t(`w_${id}` as TextKey), gearSprite(id)]), ...EVOLUTION_IDS.map((id): [string, string, string] => [`w:${id}`, t(`evo_${id}` as TextKey), gearSprite(id)])]),
-          pane(PASSIVE_IDS.map((id) => [`p:${id}`, t(`p_${id}` as TextKey), ''])),
+          pane(PASSIVE_IDS.map((id) => [`p:${id}`, t(`p_${id}` as TextKey), `pas_${id}`])),
           pane(enemies.map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
           pane(ENEMY_IDS.filter((id) => ENEMY_MOVE[id] === 'boss').map((id) => [`e:${id}`, t(`e_${id}` as TextKey), ENEMIES[id].sprite])),
         ], this.tabs.book)}<div class="buttons">${btn('title', t('back'))}</div>`;

@@ -1,5 +1,5 @@
 {
-  "low": { "resolution": 1 },
-  "medium": { "resolution": 1.5 },
-  "high": { "resolution": 2 }
+  "low": { "resolution": 1, "juice": false },
+  "medium": { "resolution": 1.5, "juice": true },
+  "high": { "resolution": 2, "juice": true }
 }

@@ -278,5 +278,6 @@
   "skip": "Passer",
   "banishHint": "Choisis la carte à bannir",
   "overDoublons": "Doublons gagnés",
-  "overUnlocked": "Nouveaux succès"
+  "overUnlocked": "Nouveaux succès",
+  "overDamage": "Dégâts par arme"
 }
