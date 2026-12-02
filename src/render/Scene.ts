@@ -59,7 +59,6 @@ export class Scene {
   private swing = 0;
   private lastX = 0;
   private lastY = 0;
-  private readonly hpBar = new Graphics();
   private readonly terrain = new Graphics(); // murs du Salon, mares du Bayou (sous tout le reste)
   private readonly fog = new Graphics(); // brume du Cimetière, en coordonnées écran
   private readonly decor: Layer; // objets du décor visibles (tonneaux, tombes, cyprès…)
@@ -93,7 +92,7 @@ export class Scene {
         if (dir) this.limbs.push([sp, dir]);
       }
     }
-    this.world.addChild(this.terrain, this.decor.pc, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar, this.numberLayer);
+    this.world.addChild(this.terrain, this.decor.pc, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.numberLayer);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
     this.hitTex = ENEMY_DEFS.map((d) => this.tex[`${d.sprite}_hit`] ?? this.tex[d.sprite]);
     BitmapFont.install({ name: 'dmg', style: { fontFamily: 'Georgia, serif', fontWeight: '700', fontSize: 28, fill: 0xffffff, stroke: { color: 0x141414, width: 5 } }, chars: [['0', '9']], resolution: 2 });
@@ -244,11 +243,6 @@ export class Scene {
     const rot = Math.sin(this.stride) * this.swing;
     for (const [sp, dir] of this.limbs) sp.rotation = rot * dir;
     this.player.alpha = pl.iframes > 0 && Math.floor(pl.iframes * 20) % 2 ? 0.45 : 1; // clignote pendant l'invulnérabilité
-    // Barre de PV sous le perso.
-    const bw = 40;
-    this.hpBar.clear();
-    this.hpBar.rect(px - bw / 2, py + 26, bw, 6).fill(0x141414);
-    this.hpBar.rect(px - bw / 2 + 1, py + 27, (bw - 2) * Math.min(1, Math.max(0, pl.hp / pl.maxHp)), 4).fill(0xc8102e);
   }
 
   // Particularités de la map (spec §9) : murs de l'arène, mares d'eau profonde visibles, brume par vagues.

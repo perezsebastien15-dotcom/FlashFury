@@ -10,7 +10,7 @@ const INK = 0x141414;
 const CELL = 38; // côté d'une case d'inventaire, px écran
 const style = (size: number, fill = INK) => ({ fontFamily: 'Georgia, serif', fontWeight: '700' as const, fontSize: size, fill });
 
-// HUD en px écran : barre d'XP en haut (encre qui remplit la bande), niveau, chrono, kills ; joystick tactile ; debug.
+// HUD en px écran : barre d'XP en haut (encre qui remplit la bande), PV dessous, niveau, chrono, kills ; joystick tactile ; debug.
 // Les textes ne sont réécrits que s'ils changent (un Text recrée sa texture à chaque modification).
 export class Hud {
   readonly root = new Container();
@@ -57,21 +57,25 @@ export class Hud {
     b.poly([x0 - 22, y0, x0, y0, x0, y0 + bh, x0 - 22, y0 + bh, x0 - 12, y0 + bh / 2]).poly([x1 + 22, y0, x1, y0, x1, y0 + bh, x1 + 22, y0 + bh, x1 + 12, y0 + bh / 2]).fill(0x9a0c23).stroke({ color: INK, width: 3 });
     b.rect(x0, y0, x1 - x0, bh).fill(0xf2e6cc).stroke({ color: INK, width: 3 });
     b.rect(x0 + 2, y0 + 2, (x1 - x0 - 4) * Math.min(1, game.xp / game.xpNext), bh - 4).fill(INK);
+    // PV juste sous l'XP, arrêtés avant le bouton pause.
+    const [hx1, hy] = [w - 80, y0 + bh + 4];
+    b.rect(x0, hy, hx1 - x0, 10).fill(0xf2e6cc).stroke({ color: INK, width: 3 });
+    b.rect(x0 + 2, hy + 2, (hx1 - x0 - 4) * Math.min(1, Math.max(0, game.player.hp / game.player.maxHp)), 6).fill(0xc8102e);
     set(this.level, `${t('hudLevel')} ${game.level}`);
-    this.level.position.set(12, 22);
+    this.level.position.set(12, 38);
     const s = Math.floor(game.time);
     set(this.clock, `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
-    this.clock.position.set(w / 2, 20);
+    this.clock.position.set(w / 2, 36);
     // Doublons que le run rapporterait maintenant (pièces + temps + kills, × cupidité) : le compteur vit.
     set(this.kills, `☠ ${game.kills}   ● ${runDoublons({ gold: game.gold, time: game.time, kills: game.kills, greed: game.stats.greed })}`);
-    this.kills.position.set(w - 70, 22); // laisse la place au bouton pause
+    this.kills.position.set(w - 70, 38); // laisse la place au bouton pause
     this.drawBoss(game, w);
-    this.inv.position.set(12, 52);
+    this.inv.position.set(12, 68);
     if (game.inventoryVersion !== this.invVersion) this.drawInventory(game);
     this.debug.visible = debug !== null;
     if (debug !== null) {
       set(this.debug, debug);
-      this.debug.position.set(12, 52 + 2 * CELL + 8);
+      this.debug.position.set(12, 68 + 2 * CELL + 8);
     }
     // Joystick : socle + pouce, là où le doigt s'est posé (ou à sa place fixe).
     this.stick.clear();
@@ -100,7 +104,7 @@ export class Hud {
     if (i < 0) return;
     const e = game.enemies.f;
     const bw = Math.min(520, w * 0.5);
-    const [x, y] = [(w - bw) / 2, 66];
+    const [x, y] = [(w - bw) / 2, 82];
     // Banderole rouge à bouts fourchus, barre de PV dessous.
     b.poly([x - 22, y, x, y, x, y + 26, x - 22, y + 26, x - 12, y + 13]).poly([x + bw + 22, y, x + bw, y, x + bw, y + 26, x + bw + 22, y + 26, x + bw + 12, y + 13]).fill(0x9a0c23).stroke({ color: INK, width: 3 });
     b.rect(x, y, bw, 26).fill(0xc8102e).stroke({ color: INK, width: 3 });
