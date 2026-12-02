@@ -20,6 +20,18 @@ export function unlockAudio() {
   }
 }
 
+// Contexte audio partagé avec la musique (null tant que le joueur n'a rien touché).
+export const audio = () => ctx;
+
+// 1 s de bruit blanc, partagée par les sons et la batterie de la musique.
+export function noiseBuffer(c: BaseAudioContext) {
+  if (noise?.sampleRate === c.sampleRate) return noise;
+  noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+  return noise;
+}
+
 function play(i: number) {
   const s = DEFS[i];
   const c = ctx!;
@@ -32,13 +44,8 @@ function play(i: number) {
   gain.connect(c.destination);
   let src: AudioScheduledSourceNode;
   if (s.wave === 'noise') {
-    if (!noise) {
-      noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-      const d = noise.getChannelData(0);
-      for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
-    }
     const b = c.createBufferSource();
-    b.buffer = noise;
+    b.buffer = noiseBuffer(c);
     const f = c.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.setValueAtTime(s.f0, t);

@@ -1,6 +1,7 @@
 import { App as NativeApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Application, Container, Sprite } from 'pixi.js';
+import { updateMusic } from './audio/music';
 import { playSounds, unlockAudio } from './audio/sfx';
 import GAME from './data/game.json';
 import { type CharacterId, ENEMY_IDS, Game, type Input, type MapId, SFX, STEP } from './game/Game';
@@ -257,6 +258,8 @@ app.ticker.add((tk) => {
   if (state !== 'playing') acc = 0;
   feel(game.sounds);
   playSounds(game.sounds);
+  // Musique : thème au menu, piste de la map en run, piste de boss tant qu'un boss est là ; figée en pause.
+  updateMusic(state === 'menu' || state === 'over' ? 'title' : game.bossIndex() >= 0 ? 'boss' : mapId, state !== 'paused');
   autoQuality(tk.FPS, dt);
 
   if (state !== 'menu') {
