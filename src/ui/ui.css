@@ -169,3 +169,12 @@ button.item.done { background: var(--mustard); }
 .ban-hint { display: none; color: var(--red); }
 #ui.banning .ban-hint { display: inline; }
 #ui.banning button.card { outline: 4px dashed var(--red); }
+
+/* Juice (phase 8) : roulette du coffre, tableau des dégâts de fin de run. */
+.roulette { position: relative; width: 96px; height: 96px; animation: spin 1s cubic-bezier(.2,.7,.3,1) forwards; }
+.roulette img { position: absolute; left: 34px; top: 43px; width: 28px; height: 10px; transform-origin: 14px 5px; }
+@keyframes spin { from { transform: rotate(0); opacity: 1; } 80% { opacity: 1; } to { transform: rotate(900deg); opacity: 0.25; } }
+table.dmg { font-size: 16px; }
+table.dmg caption { font-weight: 700; padding-bottom: 4px; }
+table.dmg td { padding: 2px 10px; }
+table.dmg .ico { width: 32px; height: 32px; }

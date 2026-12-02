@@ -1,9 +1,10 @@
-import { type Application, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
+import { type Application, BitmapFont, BitmapText, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
 import GAME from '../data/game.json';
-import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
+import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_SPLASH, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
 import { GEAR_IDS, gearSprite } from '../game/stats';
-import { fogLevel, waterPool } from '../game/mapfx';
-import { buildAtlas, MARIN_RIG, MARIN_SCALE, paperTile } from './atlas';
+import { decorAt, fogLevel, inWater, waterPool } from '../game/mapfx';
+import { QUALITY, settings } from '../settings';
+import { paperTile, RIG, RIG_SCALE } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
 // Chaque frame, les `count` premières sont recopiées dans le conteneur (le tableau garde sa capacité).
@@ -50,6 +51,10 @@ export class Scene {
   private readonly fx = new Graphics();
   private readonly player = new Container();
   private readonly limbs: [Sprite, number][] = []; // pièces du pantin qui balancent, avec leur sens
+  private readonly rig: [Sprite, string][] = []; // chaque pièce et sa clé sans le perso (« bd_o »…)
+  private readonly numbers: BitmapText[] = []; // chiffres de dégâts préalloués (spec §11 : 60 au plus)
+  private readonly numberLayer = new Container();
+  private readonly hitTex: Texture[]; // silhouette blanche de chaque ennemi touché
   private stride = 0; // phase de marche : avance avec la distance parcourue, donc s'arrête avec le jeu
   private swing = 0;
   private lastX = 0;
@@ -57,14 +62,15 @@ export class Scene {
   private readonly hpBar = new Graphics();
   private readonly terrain = new Graphics(); // murs du Salon, mares du Bayou (sous tout le reste)
   private readonly fog = new Graphics(); // brume du Cimetière, en coordonnées écran
+  private readonly decor: Layer; // objets du décor visibles (tonneaux, tombes, cyprès…)
   private readonly enemyTex: Texture[];
   private readonly shotTex: Texture[];
   private camX = 0;
   private camY = 0;
   scale = 1; // px écran par unité monde
 
-  constructor(private readonly app: Application) {
-    this.tex = buildAtlas(app);
+  constructor(private readonly app: Application, tex: Record<string, Texture>) {
+    this.tex = tex;
     this.bg = new TilingSprite({ texture: paperTile(app), width: app.screen.width, height: app.screen.height });
     app.stage.addChild(this.bg, this.world, this.fog);
     this.gems = new Layer(this.tex.gem_black, GAME.gemMax);
@@ -74,19 +80,29 @@ export class Scene {
     this.rings = new Layer(this.tex.elite, GAME.enemyMax);
     this.items = new Layer(this.tex.chest, GAME.pickupMax);
     this.thorns = new Layer(this.tex.thorn, GAME.hazardMax);
+    this.decor = new Layer(this.tex.needle, 256);
     this.pickupTex = PICKUP_KINDS.map((k) => this.tex[k]);
     // Pantin : tous les contours d'abord (ils fusionnent en une seule silhouette écusson), puis les pièces.
     for (const suffix of ['_o', '']) {
-      for (const [part, jx, jy, dir] of MARIN_RIG) {
+      for (const [part, jx, jy, dir] of RIG) {
         const sp = new Sprite(this.tex[`marin_${part}${suffix}`]);
         sp.anchor.set(jx / 100, jy / 100);
-        sp.position.set((jx - 50) * MARIN_SCALE, (jy - 50) * MARIN_SCALE);
+        sp.position.set((jx - 50) * RIG_SCALE, (jy - 50) * RIG_SCALE);
         this.player.addChild(sp);
+        this.rig.push([sp, `${part}${suffix}`]);
         if (dir) this.limbs.push([sp, dir]);
       }
     }
-    this.world.addChild(this.terrain, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
+    this.world.addChild(this.terrain, this.decor.pc, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar, this.numberLayer);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
+    this.hitTex = ENEMY_DEFS.map((d) => this.tex[`${d.sprite}_hit`] ?? this.tex[d.sprite]);
+    BitmapFont.install({ name: 'dmg', style: { fontFamily: 'Georgia, serif', fontWeight: '700', fontSize: 28, fill: 0xffffff, stroke: { color: 0x141414, width: 5 } }, chars: [['0', '9']], resolution: 2 });
+    for (let i = 0; i < GAME.juice.numbers; i++) {
+      const b = new BitmapText({ text: '', style: { fontFamily: 'dmg', fontSize: 16 } });
+      b.anchor.set(0.5);
+      this.numbers.push(b);
+      this.numberLayer.addChild(b);
+    }
     this.shotTex = GEAR_IDS.map((id) => this.tex[gearSprite(id)] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
   }
 
@@ -102,6 +118,7 @@ export class Scene {
 
   // Remet la caméra sur le joueur sans glissement (nouveau run).
   snap(game: Game) {
+    for (const [sp, key] of this.rig) sp.texture = this.tex[`${game.charId}_${key}`];
     this.bg.tint = Number(game.map.ground);
     this.camX = this.lastX = game.player.x;
     this.camY = this.lastY = game.player.y;
@@ -120,7 +137,9 @@ export class Scene {
     this.camY += (py - this.camY) * k;
     const s = this.scale;
     this.world.scale.set(s);
-    this.world.position.set(w / 2 - this.camX * s, h / 2 - this.camY * s);
+    // Secousse (spec §11) : désactivable, coupée en qualité basse.
+    const shake = settings.shake && QUALITY[settings.quality].juice ? game.shake * s : 0;
+    this.world.position.set(w / 2 - this.camX * s + (Math.random() - 0.5) * 2 * shake, h / 2 - this.camY * s + (Math.random() - 0.5) * 2 * shake);
     this.bg.width = w;
     this.bg.height = h;
     this.bg.tileScale.set(s);
@@ -137,7 +156,7 @@ export class Scene {
     this.enemies.sync(game.enemies.count, (p, i) => {
       p.x = L(e.px[i], e.x[i]);
       p.y = L(e.py[i], e.y[i]);
-      p.texture = this.enemyTex[e.type[i]];
+      p.texture = e.flash[i] > 0 ? this.hitTex[e.type[i]] : this.enemyTex[e.type[i]];
       const s = e.elite[i] ? GAME.elite.scale : 1;
       p.scaleX = e.x[i] > pl.x ? -s : s; // regarde le joueur
       p.scaleY = s;
@@ -197,6 +216,21 @@ export class Scene {
       p.scaleX = p.scaleY = k === K_ORBIT ? (2 * f.radius[i]) / p.texture.width : 1;
     });
     this.drawFx(game);
+    // Chiffres de dégâts : montent et s'effacent ; critiques en rouge, plus gros.
+    const nf = game.numbers.f;
+    const show = settings.damageNumbers ? game.numbers.count : 0;
+    for (let i = 0; i < this.numbers.length; i++) {
+      const b = this.numbers[i];
+      b.visible = i < show;
+      if (!b.visible) continue;
+      const k = nf.life[i] / GAME.juice.numberLife;
+      const txt = String(Math.max(1, Math.round(nf.v[i])));
+      if (b.text !== txt) b.text = txt;
+      b.position.set(nf.x[i], nf.y[i] - (1 - k) * 24);
+      b.tint = nf.crit[i] ? 0xc8102e : 0xf2e6cc;
+      b.scale.set(nf.crit[i] ? 1.35 : 1);
+      b.alpha = Math.min(1, k * 2.5);
+    }
 
     this.player.position.set(px, py);
     this.player.scale.x = pl.faceX < -0.1 ? -1 : pl.faceX > 0.1 ? 1 : this.player.scale.x;
@@ -231,8 +265,22 @@ export class Scene {
           const p = waterPool(m.water, cx, cy);
           if (p) t.circle(p[0], p[1], m.water.radius);
         }
-      t.fill({ color: 0x1f4e79, alpha: 0.35 }).stroke({ color: 0x141414, width: 3, alpha: 0.6 });
+      t.fill({ color: 0x1f4e79, alpha: 0.5 }).stroke({ color: 0x141414, width: 3, alpha: 0.6 });
     }
+    // Décor : cases visibles parcourues en ligne (i → colonne, rangée), une particule par objet.
+    const d = m.decor;
+    if (d) {
+      const [x0, y0] = [Math.floor((this.camX - w / 2 / this.scale) / d.cell) - 1, Math.floor((this.camY - h / 2 / this.scale) / d.cell) - 1];
+      const cols = Math.ceil(w / this.scale / d.cell) + 3;
+      const rows = Math.ceil(h / this.scale / d.cell) + 3;
+      this.decor.sync(Math.min(cols * rows, 256), (p, i) => {
+        const at = decorAt(d, x0 + (i % cols), y0 + Math.floor(i / cols));
+        if (!at || (m.arena && (Math.abs(at[0]) > m.arena || Math.abs(at[1]) > m.arena)) || (m.water && inWater(m.water, at[0], at[1]))) return false;
+        p.x = at[0];
+        p.y = at[1];
+        p.texture = this.tex[at[2]] ?? this.tex.needle;
+      });
+    } else this.decor.sync(0, () => false);
     const f = this.fog;
     f.clear();
     const k = m.fog ? fogLevel(m.fog, game.time / game.duration) : 0;
@@ -252,7 +300,13 @@ export class Scene {
       const a = f.life[i] / f.max[i];
       if (f.kind[i] === FX_BOLT) g.moveTo(f.x[i], f.y[i]).lineTo(f.x2[i], f.y2[i]).stroke({ color: 0x2e7d32, width: 5 * a + 1, alpha: a });
       else if (f.kind[i] === FX_WHIP) g.rect(Math.min(f.x[i], f.x[i] + f.x2[i]), f.y[i], Math.abs(f.x2[i]), f.y2[i]).fill({ color: 0x141414, alpha: 0.35 * a });
-      else if (f.kind[i] === FX_BURST) g.circle(f.x[i], f.y[i], f.x2[i] * (1.2 - a * 0.4)).fill({ color: 0x1f4e79, alpha: 0.4 * a });
+      else if (f.kind[i] === FX_SPLASH) {
+        // Éclaboussure d'encre : gouttes qui s'écartent du centre (coupées en qualité basse).
+        if (!QUALITY[settings.quality].juice) continue;
+        const d = f.x2[i] * (1.6 - a);
+        for (let k = 0; k < 6; k++) g.circle(f.x[i] + Math.cos(k * 1.05 + f.x[i]) * d, f.y[i] + Math.sin(k * 1.05 + f.x[i]) * d, 2 + (k % 3));
+        g.fill({ color: 0x141414, alpha: a });
+      } else if (f.kind[i] === FX_BURST) g.circle(f.x[i], f.y[i], f.x2[i] * (1.2 - a * 0.4)).fill({ color: 0x1f4e79, alpha: 0.4 * a });
     }
   }
 }

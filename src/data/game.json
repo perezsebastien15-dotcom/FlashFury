@@ -48,6 +48,16 @@
   "slowFactor": 0.5,
   "knockDecay": 8,
   "critMul": 2,
+  "juice": {
+    "numbers": 60,
+    "numberLife": 0.6,
+    "flash": 0.08,
+    "splash": 0.35,
+    "shakeBlast": 5,
+    "shakeBoss": 12,
+    "shakeDecay": 40,
+    "hitStop": 0.05
+  },
   "meta": {
     "perMinute": 10,
     "killsPerDoublon": 50

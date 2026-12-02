@@ -49,9 +49,13 @@ export class Hud {
 
   render(game: Game, controls: TouchControls, debug: string | null) {
     const w = this.app.screen.width;
-    this.bars.clear();
-    this.bars.rect(0, 0, w, 16).fill(0xf2e6cc).stroke({ color: INK, width: 3 });
-    this.bars.rect(2, 2, (w - 4) * Math.min(1, game.xp / game.xpNext), 12).fill(0x1f4e79);
+    // Barre d'XP en banderole (spec §11) : bouts fourchus, l'encre la remplit de gauche à droite.
+    const b = this.bars;
+    b.clear();
+    const [x0, x1, y0, bh] = [26, w - 26, 3, 16];
+    b.poly([x0 - 22, y0, x0, y0, x0, y0 + bh, x0 - 22, y0 + bh, x0 - 12, y0 + bh / 2]).poly([x1 + 22, y0, x1, y0, x1, y0 + bh, x1 + 22, y0 + bh, x1 + 12, y0 + bh / 2]).fill(0x9a0c23).stroke({ color: INK, width: 3 });
+    b.rect(x0, y0, x1 - x0, bh).fill(0xf2e6cc).stroke({ color: INK, width: 3 });
+    b.rect(x0 + 2, y0 + 2, (x1 - x0 - 4) * Math.min(1, game.xp / game.xpNext), bh - 4).fill(INK);
     set(this.level, `${t('hudLevel')} ${game.level}`);
     this.level.position.set(12, 22);
     const s = Math.floor(game.time);
@@ -104,7 +108,7 @@ export class Hud {
     this.bossName.position.set(w / 2, y + 13);
   }
 
-  // Arme : son sprite et son niveau ; passif : ses initiales (pas encore d'icône) et son niveau.
+  // Arme ou passif : son icône et son niveau (★ pour une évolution).
   private drawInventory(game: Game) {
     this.invVersion = game.inventoryVersion;
     const b = this.invBox;
@@ -118,16 +122,16 @@ export class Hud {
       const w = passive ? undefined : game.weapons[i];
       const p = passive ? game.passives[i - ws] : undefined;
       const icon = this.icons[i];
-      icon.visible = !!w;
-      if (w) {
-        icon.texture = this.tex[gearSprite(w.id)] ?? this.tex.needle;
+      const key = w ? gearSprite(w.id) : p ? `pas_${p.id}` : '';
+      icon.visible = !!this.tex[key];
+      if (icon.visible) {
+        icon.texture = this.tex[key];
         icon.scale.set(Math.min(1, (CELL - 10) / Math.max(icon.texture.width, icon.texture.height)));
         icon.position.set(x + (CELL - 3) / 2, y + (CELL - 3) / 2 - 3);
       }
       const label = this.labels[i];
-      const name = p ? t(`p_${p.id}` as TextKey).split(/\s+/).map((m) => m[0]).join('').slice(0, 2).toUpperCase() : '';
-      set(label, w ? (isEvolution(w.id) ? t('evoMark') : String(w.level)) : p ? `${name}${p.level}` : '');
-      label.position.set(x + (CELL - 3) / 2, w ? y + CELL - 11 : y + (CELL - 3) / 2);
+      set(label, w ? (isEvolution(w.id) ? t('evoMark') : String(w.level)) : p ? String(p.level) : '');
+      label.position.set(x + (CELL - 3) / 2, y + CELL - 11);
     }
   }
 

@@ -1,82 +1,123 @@
-import { type Application, Container, Graphics, Rectangle, Texture } from 'pixi.js';
+import { Assets, type Application, ColorMatrixFilter, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import CHARACTERS from '../data/characters.json';
+import ENEMIES from '../data/enemies.json';
 
 // Un seul atlas de textures, dessiné au démarrage : tous les sprites partagent la même source, ce qui permet à un
-// ParticleContainer de les afficher en un seul appel de dessin.
-// shortcut: formes provisoires (armes comprises) dessinées en code ; remplacées par l'atlas SVG + assets/custom/ en phase 8.
+// ParticleContainer de les afficher en un seul appel de dessin. Sources, de la plus forte à la plus faible :
+// 1. assets/custom/<clé>.png : les dessins de Seb, ils écrasent le sprite généré de même clé ;
+// 2. assets/svg/<clé>.svg : sprites dessinés en SVG (width/height = taille du sprite, viewBox = repère du dessin) ;
+// 3. ici : persos (gabarit SVG paramétré) et effets (auras, zones, gouttes) dessinés en code.
+// Le SVG est rastérisé par le parseur de Pixi au lancement plutôt que par un script de build : aucune dépendance en plus.
 const INK = 0x141414;
 const RED = 0xc8102e;
 const PAPER = 0xf2e6cc;
-const SKIN = 0xe8b48a;
 const NAVY = 0x1f4e79;
 const GREEN = 0x2e7d32;
 const GOLD = 0xe0a526;
+const C = { ink: '#141414', red: '#c8102e', green: '#2e7d32', gold: '#e0a526', navy: '#1f4e79', paper: '#f2e6cc', skin: '#e8b48a' };
+
+const SVGS = import.meta.glob('../../assets/svg/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const CUSTOM = import.meta.glob('../../assets/custom/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+const keyOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
 
 type Draw = (g: Graphics) => void;
+type Entry = { w: number; h: number; make: () => Container };
 
-// Le Marin provisoire (chibi flash + contour écusson, planche de styles validée par Seb), dessiné en SVG sur 100×100
-// puis réduit en sprite 48×48. Découpé en pantin : chaque membre pivote sur son articulation (marche par code, spec §2).
-// [pièce, x, y de l'articulation sur 100, sens du balancement] ; ordre = ordre d'affichage.
-export const MARIN_RIG = [['lb', 45.5, 70, 1], ['lf', 54.5, 70, -1], ['ab', 37, 57, -1], ['bd', 50, 50, 0], ['af', 63, 57, 1]] as const;
-export const MARIN_SCALE = 0.48;
-type RigPart = (typeof MARIN_RIG)[number][0];
-type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; pants: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string };
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const MARIN: Pal = { line: hex(INK), lw: 4.5, shirt: hex(PAPER), collar: hex(NAVY), stripe: hex(PAPER), pants: hex(NAVY), cap: hex(PAPER), skin: hex(SKIN), scarf: hex(RED), shoe: hex(INK), cheek: hex(RED) };
-// Contour écusson : la même pièce, toute d'une couleur, en trait large (encre puis papier par-dessus).
-const mono = (n: number, lw: number): Pal => {
-  const c = hex(n);
-  return { line: c, lw, shirt: c, collar: c, stripe: c, pants: c, cap: c, skin: c, scarf: c, shoe: c, cheek: c };
+// SVG → sprite : réduit du viewBox à width × height. La réduction (scaleTransform) ne touche pas l'épaisseur des
+// traits : on la fait sur le texte.
+function svgEntry(src: string): Entry {
+  const num = (a: string) => Number(src.match(new RegExp(`\\s${a}="([\\d.]+)"`))?.[1] ?? 0);
+  const [w, h] = [num('width'), num('height')];
+  const vb = src.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"/);
+  const k = vb ? w / Number(vb[1]) : 1;
+  const body = k === 1 ? src : src.replace(/stroke-width="([\d.]+)"/g, (_, v) => `stroke-width="${Number(v) * k}"`);
+  return { w, h, make: () => new Graphics().scaleTransform(k).svg(body) };
+}
+const codeEntry = ([w, h, draw]: [number, number, Draw]): Entry => ({ w, h, make: () => { const g = new Graphics(); draw(g); return g; } });
+
+// ---- Persos : chibi flash découpé en pantin (planche de styles validée par Seb), un gabarit pour les 6. ----
+// [pièce, x, y de l'articulation sur 100, sens du balancement] ; ordre = ordre d'affichage. Sprite 48×48.
+export const RIG = [['lb', 45.5, 70, 1], ['lf', 54.5, 70, -1], ['ab', 37, 57, -1], ['bd', 50, 50, 0], ['af', 63, 57, 1]] as const;
+export const RIG_SCALE = 0.48;
+type RigPart = (typeof RIG)[number][0];
+// 'none' : pièce absente (col, foulard).
+type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; legs: string; band: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string; hair: string };
+type Look = { pal: Partial<Pal>; hat: (p: Pal, o: string) => string; face?: (p: Pal, o: string) => string; body?: (p: Pal, o: string) => string; mustache?: boolean };
+const BASE: Pal = { line: C.ink, lw: 4.5, shirt: C.paper, collar: C.navy, stripe: C.paper, legs: C.navy, band: C.navy, cap: C.paper, skin: C.skin, scarf: C.red, shoe: C.ink, cheek: C.red, hair: C.ink };
+const LOOKS: Record<keyof typeof CHARACTERS, Look> = {
+  marin: {
+    pal: {},
+    mustache: true,
+    hat: (p, o) => `<path d="M31 25.5Q34 11 50 10Q65 11 67 23.5Q50 19 31 25.5Z" fill="${p.cap}" ${o}/><path d="M28.5 26Q50 18.5 70.5 23.5L71 28.5Q50 23.5 29 31Z" fill="${p.cap}" ${o}/>`,
+  },
+  pinup: {
+    pal: { shirt: C.red, collar: 'none', legs: C.skin, band: C.red, scarf: 'none', shoe: C.red, cap: C.red, stripe: C.paper },
+    hat: (p, o) => `<circle cx="30" cy="30" r="7" fill="${p.hair}" ${o}/><path d="M30 31Q27 9 50 9Q73 9 70 31Q66 20 50 19Q34 20 30 31Z" fill="${p.hair}" ${o}/>` +
+      `<path d="M33 19Q50 9 67 19L65 23Q50 15 35 23Z" fill="${p.cap}" ${o}/><path d="M64 15L74 9L72 19ZM64 15L70 24L62 20Z" fill="${p.cap}" ${o}/><circle cx="44" cy="16" r="1.4" fill="${p.stripe}"/><circle cx="54" cy="15" r="1.4" fill="${p.stripe}"/>`,
+    face: (p) => `<path d="M53 44Q57 41 61 44Q57 47 53 44Z" fill="${p.cheek}" stroke="${p.line}" stroke-width="1.5"/><path d="M50 31L52 29M59 31L60 28.5" stroke="${p.line}" stroke-width="1.5"/>`,
+  },
+  biker: {
+    pal: { shirt: C.ink, collar: C.ink, stripe: C.gold, band: C.ink, scarf: 'none', cap: C.red, legs: C.navy },
+    hat: (p, o) => `<path d="M31 28Q32 12 50 11Q68 12 69 28Q50 22 31 28Z" fill="${p.cap}" ${o}/><path d="M32 26L23 30L25 35L33 29Z" fill="${p.cap}" ${o}/><circle cx="42" cy="18" r="1.3" fill="${C.paper}"/><circle cx="56" cy="16" r="1.3" fill="${C.paper}"/>`,
+    face: (p) => `<path d="M38 41Q50 57 66 43Q64 53 52 54Q41 53 38 41Z" fill="${p.hair}"/><path d="M48 31H66V36Q57 38 48 36Z" fill="${p.line}"/>`,
+  },
+  tatoueur: {
+    pal: { collar: 'none', scarf: 'none', legs: C.ink, band: C.ink, cap: C.red },
+    mustache: true,
+    hat: (p, o) => `<path d="M31 26Q33 11 50 10Q66 11 68 25Q50 20 31 26Z" fill="${p.cap}" ${o}/><path d="M34 24L21 27L23 32L36 28Z" fill="${p.cap}" ${o}/>`,
+    body: (p, o) => `<path d="M41 58H59V77H41Z" fill="${p.line}" ${o}/><path d="M43 58L39 53M57 58L61 53" stroke="${p.line}" stroke-width="2.5"/><circle cx="50" cy="66" r="2.5" fill="${p.cheek}"/>`,
+  },
+  sorciere: {
+    pal: { shirt: C.green, collar: C.gold, stripe: C.red, legs: C.green, band: C.green, cap: C.ink, scarf: 'none' },
+    hat: (p, o) => `<path d="M30 30Q26 46 32 52M70 30Q74 46 68 52" fill="none" stroke="${p.hair}" stroke-width="5"/><rect x="38" y="1" width="24" height="23" fill="${p.cap}" ${o}/><rect x="38" y="17" width="24" height="5" fill="${C.gold}"/>` +
+      `<path d="M26 26Q50 18 74 26L73 30Q50 23 27 30Z" fill="${p.cap}" ${o}/><path d="M60 16Q70 2 74 8Q68 10 62 20Z" fill="${C.green}" stroke="${p.line}" stroke-width="1.5"/>`,
+    face: (p) => `<circle cx="52.5" cy="34.5" r="4.6" fill="${p.line}"/><circle cx="61" cy="34.5" r="4.6" fill="${p.line}"/><circle cx="52.5" cy="34.5" r="1.4" fill="${C.paper}"/><circle cx="61" cy="34.5" r="1.4" fill="${C.paper}"/><path d="M52 45H64M55 43V47M58 43V47M61 43V47" stroke="${p.line}" stroke-width="1.3"/>`,
+  },
+  prisonnier: {
+    pal: { collar: 'none', scarf: 'none', legs: C.paper, band: C.paper, cap: C.paper },
+    hat: (p, o) => `<path d="M32 25Q33 13 50 12Q67 13 68 25Z" fill="${p.cap}" ${o}/><path d="M36 16H64M33 21H67" stroke="${p.line}" stroke-width="3"/>`,
+    face: (p) => `<circle cx="47" cy="44" r="0.9" fill="${p.line}"/><circle cx="52" cy="47" r="0.9" fill="${p.line}"/><circle cx="58" cy="46" r="0.9" fill="${p.line}"/><circle cx="63" cy="44" r="0.9" fill="${p.line}"/><path d="M55 44H62" stroke="${p.line}" stroke-width="1.6"/>`,
+    body: (p) => `<path d="M36 59H64M35 64H65M36 69H64M37 73H63" stroke="${p.line}" stroke-width="2.4"/>`,
+  },
 };
-function marinSvg(p: Pal): Record<RigPart, string> {
-  const lw = p.lw * MARIN_SCALE; // la réduction (scaleTransform) ne touche pas l'épaisseur des traits : on la fait ici
-  const o = `stroke="${p.line}" stroke-width="${lw}" stroke-linejoin="round" stroke-linecap="round"`;
-  const d = (w: number) => `stroke="${p.line}" stroke-width="${lw * w}" stroke-linecap="round" fill="none"`;
+// Contour écusson : la même pièce, toute d'une couleur, en trait large (encre puis papier par-dessus).
+const mono = (p: Pal, c: string, lw: number): Pal => ({ ...(Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v === 'none' ? v : c])) as unknown as Pal), lw });
+function charSvg(look: Look, p: Pal): Record<RigPart, string> {
+  const o = `stroke="${p.line}" stroke-width="${p.lw}" stroke-linejoin="round" stroke-linecap="round"`;
+  const d = (w: number) => `stroke="${p.line}" stroke-width="${p.lw * w}" stroke-linecap="round" fill="none"`;
+  const has = (c: string) => c !== 'none';
+  const stripes = look.body === LOOKS.prisonnier.body ? `<path d="M40 76H50M50 81H60" stroke="${p.line}" stroke-width="2"/>` : '';
   return {
-    lb: `<path d="M41 69L38 87H51L50 69Z" fill="${p.pants}" ${o}/><ellipse cx="43.5" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
-    lf: `<path d="M50 69L49 87H62L59 69Z" fill="${p.pants}" ${o}/><ellipse cx="57" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
+    lb: `<path d="M41 69L38 87H51L50 69Z" fill="${p.legs}" ${o}/><ellipse cx="43.5" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>${stripes}`,
+    lf: `<path d="M50 69L49 87H62L59 69Z" fill="${p.legs}" ${o}/><ellipse cx="57" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
     ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.skin}" ${o}/>`,
-    bd: `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.pants}" ${o}/>` +
-      `<path d="M37 53L50 65L63 53L58 50.5L50 58L42 50.5Z" fill="${p.collar}" ${o}/><path d="M40 53.5L50 62.5L60 53.5" stroke="${p.stripe}" stroke-width="${1.6 * MARIN_SCALE}" fill="none"/>` +
-      `<path d="M48.5 63L45.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M51.5 63L54.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M45.5 59H54.5L50 64Z" fill="${p.scarf}" ${o}/>` +
+    bd: `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.band}" ${o}/>` +
+      (look.body ? look.body(p, o) : '') +
+      (has(p.collar) ? `<path d="M37 53L50 65L63 53L58 50.5L50 58L42 50.5Z" fill="${p.collar}" ${o}/><path d="M40 53.5L50 62.5L60 53.5" stroke="${p.stripe}" stroke-width="1.6" fill="none"/>` : '') +
+      (has(p.scarf) ? `<path d="M48.5 63L45.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M51.5 63L54.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M45.5 59H54.5L50 64Z" fill="${p.scarf}" ${o}/>` : '') +
       `<circle cx="33.5" cy="35" r="4.5" fill="${p.skin}" ${o}/><circle cx="50" cy="33" r="19" fill="${p.skin}" ${o}/>` +
       `<path d="M48 29.8L55 28.6M58.5 28.6L64.5 30" ${d(0.8)}/><circle cx="52.5" cy="34.5" r="2.4" fill="${p.line}"/><circle cx="61" cy="34.5" r="2.4" fill="${p.line}"/>` +
       `<path d="M58 36Q61.5 40 57 41" ${d(0.55)}/><circle cx="64" cy="40" r="2.6" fill="${p.cheek}" opacity="0.45"/>` +
-      `<path d="M47 46Q43 46 42.5 42Q46 44.5 50 43.5Q55 41 57 43Q59 41 64 43.5Q67.5 44.5 70 41.5Q69.5 46 64.5 46.5Q59.5 46.5 57 45Q54 47 47 46Z" fill="${p.line}"/>` +
-      `<path d="M31 25.5Q34 11 50 10Q65 11 67 23.5Q50 19 31 25.5Z" fill="${p.cap}" ${o}/><path d="M28.5 26Q50 18.5 70.5 23.5L71 28.5Q50 23.5 29 31Z" fill="${p.cap}" ${o}/>`,
-    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${p.scarf}"/>`,
+      (look.mustache ? `<path d="M47 46Q43 46 42.5 42Q46 44.5 50 43.5Q55 41 57 43Q59 41 64 43.5Q67.5 44.5 70 41.5Q69.5 46 64.5 46.5Q59.5 46.5 57 45Q54 47 47 46Z" fill="${p.line}"/>` : '') +
+      (look.face ? look.face(p, o) : '') +
+      look.hat(p, o),
+    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${C.red}"/>`,
   };
 }
-const marinCell = (svg: string): [number, number, Draw] => [48, 48, (g) => {
-  g.scaleTransform(MARIN_SCALE).svg(`<svg xmlns="http://www.w3.org/2000/svg">${svg}</svg>`);
-}];
-const [mFill, mInk, mPaper] = [marinSvg(MARIN), marinSvg(mono(INK, 15)), marinSvg(mono(PAPER, 10))];
-// marin_xx_o : contour écusson de la pièce (affiché sous toutes les pièces), marin_xx : la pièce.
-const MARIN_SPRITES = Object.fromEntries(MARIN_RIG.flatMap(([k]) => [[`marin_${k}_o`, marinCell(mInk[k] + mPaper[k])], [`marin_${k}`, marinCell(mFill[k])]]));
+const rigSvg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 100 100">${inner}</svg>`;
+// <perso>_<pièce>_o : contour écusson de la pièce (affiché sous toutes les pièces) ; <perso>_<pièce> : la pièce.
+const CHARACTER_SPRITES: Record<string, Entry> = {};
+for (const [id, look] of Object.entries(LOOKS)) {
+  const p = { ...BASE, ...look.pal } as Pal;
+  const [fill, ink, paper] = [charSvg(look, p), charSvg(look, mono(p, C.ink, 15)), charSvg(look, mono(p, C.paper, 10))];
+  for (const [part] of RIG) {
+    CHARACTER_SPRITES[`${id}_${part}_o`] = svgEntry(rigSvg(ink[part] + paper[part]));
+    CHARACTER_SPRITES[`${id}_${part}`] = svgEntry(rigSvg(fill[part]));
+  }
+}
 
-const SPRITES: Record<string, [number, number, Draw]> = {
-  ...MARIN_SPRITES,
-  skull: [40, 40, (g) => {
-    g.roundRect(13, 22, 14, 12, 3).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.circle(20, 17, 13).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.circle(15, 18, 4).circle(25, 18, 4).fill(INK);
-    g.poly([20, 22, 17.5, 26, 22.5, 26]).fill(INK);
-  }],
-  needle: [26, 8, (g) => {
-    g.moveTo(2, 4).lineTo(18, 4).stroke({ color: INK, width: 4, cap: 'round' });
-    g.poly([17, 1, 25, 4, 17, 7]).fill(RED).stroke({ color: INK, width: 1.5 });
-  }],
-  anchor: [32, 32, (g) => {
-    g.moveTo(16, 4).lineTo(16, 27).stroke({ color: INK, width: 5, cap: 'round' });
-    g.moveTo(9, 10).lineTo(23, 10).stroke({ color: INK, width: 4, cap: 'round' });
-    g.circle(16, 4, 3).stroke({ color: INK, width: 2.5 });
-    g.arc(16, 18, 11, 0.15, Math.PI - 0.15).stroke({ color: INK, width: 5 });
-    g.poly([3, 18, 7, 12, 9, 19]).poly([29, 18, 25, 12, 23, 19]).fill(RED).stroke({ color: INK, width: 1.5 });
-  }],
-  swallow: [30, 22, (g) => {
-    g.poly([28, 11, 18, 5, 4, 1, 10, 9, 2, 13, 10, 13, 4, 21, 18, 16]).fill(NAVY).stroke({ color: INK, width: 2.5, join: 'round' });
-    g.poly([28, 11, 18, 16, 17, 10]).fill(RED);
-    g.circle(23, 10, 1.4).fill(PAPER);
-  }],
+// ---- Effets dessinés en code (zones, auras, gouttes d'encre) ----
+const FX: Record<string, [number, number, Draw]> = {
   aura: [64, 64, (g) => {
     g.circle(32, 32, 30).fill({ color: RED, alpha: 0.12 }).stroke({ color: RED, width: 2, alpha: 0.5 });
     for (let k = 0; k < 12; k++) {
@@ -85,82 +126,12 @@ const SPRITES: Record<string, [number, number, Draw]> = {
     }
     g.fill({ color: GREEN, alpha: 0.8 });
   }],
-  dagger: [28, 10, (g) => {
-    g.poly([10, 2, 27, 5, 10, 8]).fill(PAPER).stroke({ color: INK, width: 2 });
-    g.moveTo(9, 0.5).lineTo(9, 9.5).stroke({ color: INK, width: 3 });
-    g.roundRect(1, 3, 8, 4, 1.5).fill(RED).stroke({ color: INK, width: 1.5 });
-  }],
-  flameskull: [32, 36, (g) => {
-    g.poly([6, 22, 4, 8, 11, 14, 16, 1, 21, 14, 28, 8, 26, 22]).fill(GOLD).stroke({ color: INK, width: 2 });
-    g.circle(16, 22, 10).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.circle(12, 22, 3).circle(20, 22, 3).fill(INK);
-    g.roundRect(12, 29, 8, 5, 1.5).fill(PAPER).stroke({ color: INK, width: 2 });
-  }],
-  heart: [24, 22, (g) => {
-    g.moveTo(12, 20).bezierCurveTo(-4, 9, 6, -3, 12, 6).bezierCurveTo(18, -3, 28, 9, 12, 20).fill(RED).stroke({ color: INK, width: 2.5 });
-    g.circle(8, 7, 1.6).fill({ color: PAPER, alpha: 0.8 });
-  }],
-  ball: [40, 40, (g) => {
-    g.circle(20, 20, 17).fill(INK).stroke({ color: INK, width: 3 });
-    g.circle(14, 14, 4).fill({ color: PAPER, alpha: 0.35 });
-  }],
   puddle: [64, 64, (g) => {
     g.moveTo(32, 3).bezierCurveTo(52, 2, 62, 18, 60, 32).bezierCurveTo(63, 50, 46, 62, 30, 60).bezierCurveTo(12, 63, 1, 48, 4, 32).bezierCurveTo(2, 14, 14, 4, 32, 3);
     g.fill({ color: INK, alpha: 0.55 });
     g.circle(22, 22, 4).circle(40, 42, 3).fill({ color: NAVY, alpha: 0.6 });
   }],
   // Sol en feu (Chaîne de l'enfer) : zone posée, mise à l'échelle de son rayon comme les flaques.
-  fire: [64, 64, (g) => {
-    g.circle(32, 34, 28).fill({ color: RED, alpha: 0.35 });
-    for (const [x, h] of [[18, 22], [32, 30], [46, 20]]) g.moveTo(x - 9, 50).quadraticCurveTo(x - 10, 50 - h * 0.6, x, 50 - h).quadraticCurveTo(x + 10, 50 - h * 0.6, x + 9, 50).closePath();
-    g.fill(GOLD).stroke({ color: INK, width: 2.5, join: 'round' });
-    for (const x of [18, 32, 46]) g.moveTo(x - 4, 50).quadraticCurveTo(x, 40, x + 4, 50).closePath();
-    g.fill(RED);
-  }],
-  bat: [36, 24, (g) => {
-    g.poly([18, 10, 10, 2, 2, 8, 6, 12, 2, 18, 12, 14, 18, 20, 24, 14, 34, 18, 30, 12, 34, 8, 26, 2]).fill(INK).stroke({ color: INK, width: 2, join: 'round' });
-    g.circle(15, 11, 1.6).circle(21, 11, 1.6).fill(RED);
-  }],
-  snake: [40, 24, (g) => {
-    g.moveTo(4, 16).bezierCurveTo(10, 4, 16, 22, 24, 12).bezierCurveTo(28, 7, 32, 8, 34, 11).stroke({ color: INK, width: 9, cap: 'round' });
-    g.moveTo(4, 16).bezierCurveTo(10, 4, 16, 22, 24, 12).bezierCurveTo(28, 7, 32, 8, 34, 11).stroke({ color: GREEN, width: 5, cap: 'round' });
-    g.circle(34, 10, 1.5).fill(GOLD);
-  }],
-  flower: [40, 40, (g) => {
-    for (let k = 0; k < 6; k++) g.circle(20 + Math.cos(k) * 10, 18 + Math.sin(k) * 10, 7);
-    g.fill(RED).stroke({ color: INK, width: 2.5 });
-    g.circle(20, 18, 7).fill(GOLD).stroke({ color: INK, width: 2 });
-    g.moveTo(20, 28).lineTo(20, 39).stroke({ color: GREEN, width: 4 });
-  }],
-  panther: [44, 30, (g) => {
-    g.ellipse(22, 18, 17, 9).fill(INK);
-    g.circle(36, 11, 7).fill(INK);
-    g.poly([32, 6, 33, 1, 36, 5, 39, 1, 40, 6]).fill(INK);
-    g.moveTo(6, 16).quadraticCurveTo(0, 8, 4, 2).stroke({ color: INK, width: 3, cap: 'round' });
-    g.circle(38, 10, 1.6).fill(GOLD);
-  }],
-  demon: [48, 48, (g) => {
-    g.poly([10, 14, 6, 2, 16, 10]).poly([38, 14, 42, 2, 32, 10]).fill(PAPER).stroke({ color: INK, width: 2.5 });
-    g.circle(24, 26, 17).fill(RED).stroke({ color: INK, width: 4 });
-    g.poly([15, 22, 21, 25, 15, 27]).poly([33, 22, 27, 25, 33, 27]).fill(GOLD);
-    g.moveTo(16, 35).lineTo(32, 35).stroke({ color: INK, width: 3 });
-  }],
-  wingdagger: [36, 24, (g) => {
-    g.poly([4, 12, 14, 2, 18, 10]).poly([4, 12, 14, 22, 18, 14]).fill(PAPER).stroke({ color: INK, width: 2 });
-    g.poly([14, 9, 35, 12, 14, 15]).fill(PAPER).stroke({ color: INK, width: 2 });
-    g.rect(10, 9, 5, 6).fill(RED).stroke({ color: INK, width: 1.5 });
-  }],
-  jelly: [36, 40, (g) => {
-    for (const x of [9, 15, 21, 27]) g.moveTo(x, 18).quadraticCurveTo(x - 4, 28, x, 38);
-    g.stroke({ color: NAVY, width: 3, cap: 'round' });
-    g.arc(18, 18, 14, Math.PI, 0).lineTo(32, 20).lineTo(4, 20).fill(NAVY).stroke({ color: INK, width: 3 });
-    g.circle(13, 13, 2).circle(23, 13, 2).fill(PAPER);
-  }],
-  brazier: [32, 36, (g) => {
-    g.poly([8, 8, 12, 0, 16, 6, 20, 0, 24, 8]).fill(GOLD).stroke({ color: INK, width: 2 });
-    g.poly([4, 10, 28, 10, 22, 24, 10, 24]).fill(INK);
-    g.moveTo(16, 24).lineTo(16, 34).moveTo(10, 34).lineTo(22, 34).stroke({ color: INK, width: 3 });
-  }],
   thorn: [16, 10, (g) => {
     g.poly([1, 2, 15, 5, 1, 8]).fill(GREEN).stroke({ color: INK, width: 1.5 });
   }],
@@ -171,83 +142,9 @@ const SPRITES: Record<string, [number, number, Draw]> = {
   elite: [64, 64, (g) => {
     g.circle(32, 32, 28).stroke({ color: GOLD, width: 5 }).stroke({ color: INK, width: 1.5 });
   }],
-  chest: [34, 28, (g) => {
-    g.roundRect(2, 8, 30, 18, 3).fill(RED).stroke({ color: INK, width: 3 });
-    g.moveTo(2, 14).lineTo(32, 14).stroke({ color: INK, width: 2.5 });
-    g.rect(14, 11, 6, 7).fill(GOLD).stroke({ color: INK, width: 2 });
-  }],
-  chicken: [30, 26, (g) => {
-    g.ellipse(12, 14, 10, 8).fill(SKIN).stroke({ color: INK, width: 2.5 });
-    g.moveTo(20, 12).lineTo(27, 6).stroke({ color: INK, width: 4, cap: 'round' });
-    g.circle(27, 6, 2.5).fill(PAPER).stroke({ color: INK, width: 1.5 });
-  }],
-  coin: [20, 20, (g) => {
-    g.circle(10, 10, 8).fill(GOLD).stroke({ color: INK, width: 2.5 });
-    g.circle(10, 10, 4).stroke({ color: INK, width: 1.5 });
-  }],
-  magnet: [28, 28, (g) => {
-    g.circle(14, 14, 11).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.poly([14, 4, 17, 14, 14, 24, 11, 14]).fill(RED).stroke({ color: INK, width: 1.5 });
-  }],
-  bomb: [28, 28, (g) => {
-    g.poly([14, 1, 17, 10, 27, 10, 19, 16, 22, 26, 14, 20, 6, 26, 9, 16, 1, 10, 11, 10]).fill(GOLD).stroke({ color: INK, width: 2.5 });
-  }],
-  tomb: [32, 40, (g) => {
-    g.roundRect(4, 6, 24, 32, 10).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.moveTo(16, 12).lineTo(16, 28).moveTo(10, 18).lineTo(22, 18).stroke({ color: INK, width: 3 });
-  }],
   warn: [64, 64, (g) => {
     g.circle(32, 32, 30).fill({ color: RED, alpha: 0.22 }).stroke({ color: RED, width: 3 });
     g.circle(32, 32, 20).stroke({ color: RED, width: 2, alpha: 0.6 });
-  }],
-  // Boss (spec §8) : bien plus gros que la piétaille, lisibles au premier coup d'œil.
-  kraken: [96, 96, (g) => {
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + 0.2;
-      g.moveTo(48, 52).quadraticCurveTo(48 + Math.cos(a + 0.5) * 34, 52 + Math.sin(a + 0.5) * 34, 48 + Math.cos(a) * 44, 52 + Math.sin(a) * 42);
-    }
-    g.stroke({ color: NAVY, width: 9, cap: 'round' }).stroke({ color: INK, width: 2 });
-    g.ellipse(48, 40, 26, 30).fill(NAVY).stroke({ color: INK, width: 4 });
-    g.circle(38, 44, 6).circle(58, 44, 6).fill(GOLD).stroke({ color: INK, width: 2 });
-    g.circle(38, 45, 2.5).circle(58, 45, 2.5).fill(INK);
-    g.circle(42, 24, 3).circle(54, 20, 2).fill({ color: PAPER, alpha: 0.6 });
-  }],
-  madtattoo: [72, 72, (g) => {
-    g.roundRect(18, 40, 36, 28, 8).fill(INK);
-    g.poly([16, 26, 20, 6, 28, 18, 36, 2, 44, 18, 52, 6, 56, 26]).fill(INK);
-    g.circle(36, 30, 16).fill(SKIN).stroke({ color: INK, width: 4 });
-    g.rect(20, 18, 32, 7).fill(RED).stroke({ color: INK, width: 2 });
-    g.circle(30, 31, 3).circle(42, 31, 3).fill(INK);
-    g.moveTo(28, 39).lineTo(44, 39).stroke({ color: INK, width: 3 });
-    g.moveTo(54, 50).lineTo(70, 38).stroke({ color: INK, width: 5, cap: 'round' });
-    g.poly([66, 36, 71, 33, 70, 40]).fill(RED);
-  }],
-  calavera: [72, 72, (g) => {
-    g.roundRect(22, 44, 28, 20, 6).fill(PAPER).stroke({ color: INK, width: 4 });
-    g.circle(36, 32, 24).fill(PAPER).stroke({ color: INK, width: 4 });
-    g.circle(27, 32, 8).circle(45, 32, 8).fill(GREEN).stroke({ color: INK, width: 2.5 });
-    g.circle(27, 32, 3).circle(45, 32, 3).fill(INK);
-    g.poly([36, 40, 32, 47, 40, 47]).fill(INK);
-    for (const x of [28, 34, 40, 46]) g.moveTo(x - 2, 52).lineTo(x - 2, 60);
-    g.stroke({ color: INK, width: 2 });
-    for (let k = 0; k < 5; k++) g.circle(22 + k * 7, 14 + Math.abs(k - 2) * 2, 3.2);
-    g.fill(RED);
-  }],
-  baron: [72, 84, (g) => {
-    g.roundRect(14, 50, 44, 32, 6).fill(NAVY).stroke({ color: INK, width: 3 });
-    g.circle(36, 42, 16).fill(PAPER).stroke({ color: INK, width: 4 });
-    g.circle(30, 42, 4).circle(42, 42, 4).fill(INK);
-    g.moveTo(30, 51).lineTo(42, 51).stroke({ color: INK, width: 2.5 });
-    g.rect(22, 4, 28, 24).fill(INK);
-    g.rect(14, 26, 44, 6).fill(INK);
-    g.rect(22, 20, 28, 5).fill(RED);
-  }],
-  reaper: [64, 76, (g) => {
-    g.moveTo(52, 6).lineTo(52, 74).stroke({ color: INK, width: 4, cap: 'round' });
-    g.moveTo(52, 6).quadraticCurveTo(30, 2, 18, 18).quadraticCurveTo(34, 10, 52, 14).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.poly([32, 14, 50, 34, 54, 74, 10, 74, 14, 34]).fill(INK);
-    g.circle(32, 32, 10).fill(PAPER).stroke({ color: INK, width: 3 });
-    g.circle(28, 32, 2.5).circle(36, 32, 2.5).fill(RED);
   }],
   gem_black: [16, 20, (g) => drop(g, INK)],
   gem_blue: [16, 20, (g) => drop(g, NAVY)],
@@ -260,34 +157,56 @@ function drop(g: Graphics, color: number) {
   g.circle(6, 13, 1.5).fill({ color: PAPER, alpha: 0.7 });
 }
 
+// Sprites qui clignotent en blanc quand ils sont touchés (spec §11) : <clé>_hit, silhouette blanche de chaque ennemi.
+const WHITE = new ColorMatrixFilter();
+WHITE.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
+const HIT_KEYS = new Set(Object.values(ENEMIES).map((e) => e.sprite));
 
-export function buildAtlas(app: Application): Record<string, Texture> {
-  const g = new Container();
+export async function buildAtlas(app: Application): Promise<Record<string, Texture>> {
+  const entries: Record<string, Entry> = { ...CHARACTER_SPRITES };
+  for (const [k, v] of Object.entries(FX)) entries[k] = codeEntry(v);
+  for (const [path, src] of Object.entries(SVGS)) entries[keyOf(path)] = svgEntry(src);
+  // PNG de Seb : prend la case du sprite généré (taille gardée, image centrée et ajustée), sinon sa taille propre.
+  for (const [path, url] of Object.entries(CUSTOM)) {
+    try {
+      const tex = await Assets.load<Texture>(url);
+      const key = keyOf(path);
+      const [w, h] = entries[key] ? [entries[key].w, entries[key].h] : [tex.width, tex.height];
+      entries[key] = { w, h, make: () => {
+        const s = new Sprite(tex);
+        const k = Math.min(w / tex.width, h / tex.height);
+        s.scale.set(k);
+        s.position.set((w - tex.width * k) / 2, (h - tex.height * k) / 2);
+        return s;
+      } };
+    } catch {
+      // image illisible : on garde le sprite généré
+    }
+  }
+  for (const k of HIT_KEYS) if (entries[k]) entries[`${k}_hit`] = { ...entries[k], make: () => Object.assign(entries[k].make(), { filters: [WHITE] }) };
+
+  const root = new Container();
   const frames: Record<string, Rectangle> = {};
   // Rangées de ROW px au plus : une texture trop large dépasse la taille max des GPU mobiles.
   const ROW = 1000;
-  let x = 2;
-  let y = 2;
-  let rowH = 0;
-  let maxX = 0;
-  for (const [key, [w, hh, draw]] of Object.entries(SPRITES)) {
+  let [x, y, rowH, maxX] = [2, 2, 0, 0];
+  for (const [key, { w, h, make }] of Object.entries(entries)) {
     if (x + w > ROW) {
       x = 2;
       y += rowH + 4;
       rowH = 0;
     }
-    const cell = new Graphics();
-    draw(cell);
-    cell.x = x;
-    cell.y = y;
-    g.addChild(cell);
-    frames[key] = new Rectangle(x, y, w, hh);
+    const cell = new Container();
+    cell.addChild(make());
+    cell.position.set(x, y);
+    root.addChild(cell);
+    frames[key] = new Rectangle(x, y, w, h);
     x += w + 4; // marge : pas de bavure d'un sprite sur son voisin au filtrage
-    rowH = Math.max(rowH, hh);
+    rowH = Math.max(rowH, h);
     maxX = Math.max(maxX, x);
   }
-  const source = app.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, maxX, y + rowH + 4), resolution: 2, antialias: true }).source;
-  g.destroy({ children: true });
+  const source = app.renderer.generateTexture({ target: root, frame: new Rectangle(0, 0, maxX, y + rowH + 4), resolution: 2, antialias: true }).source;
+  root.destroy({ children: true });
   return Object.fromEntries(Object.entries(frames).map(([k, frame]) => [k, new Texture({ source, frame })]));
 }
 

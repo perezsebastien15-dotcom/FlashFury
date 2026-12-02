@@ -1,0 +1,13 @@
+{
+  "shot": { "wave": "square", "f0": 880, "f1": 440, "dur": 0.05, "vol": 0.05, "gap": 0.09 },
+  "hit": { "wave": "triangle", "f0": 320, "f1": 160, "dur": 0.05, "vol": 0.08, "gap": 0.05 },
+  "kill": { "wave": "noise", "f0": 1800, "f1": 300, "dur": 0.09, "vol": 0.12, "gap": 0.04 },
+  "gem": { "wave": "sine", "f0": 1200, "f1": 1800, "dur": 0.05, "vol": 0.06, "gap": 0.04 },
+  "hurt": { "wave": "sawtooth", "f0": 180, "f1": 60, "dur": 0.18, "vol": 0.18, "gap": 0.2 },
+  "chest": { "wave": "square", "f0": 523, "f1": 1046, "dur": 0.35, "vol": 0.12, "gap": 0.3 },
+  "levelup": { "wave": "triangle", "f0": 440, "f1": 1320, "dur": 0.3, "vol": 0.15, "gap": 0.3 },
+  "warn": { "wave": "square", "f0": 660, "f1": 330, "dur": 0.25, "vol": 0.1, "gap": 0.3 },
+  "blast": { "wave": "noise", "f0": 600, "f1": 60, "dur": 0.3, "vol": 0.2, "gap": 0.1 },
+  "evolve": { "wave": "sine", "f0": 660, "f1": 1980, "dur": 0.6, "vol": 0.18, "gap": 0.5 },
+  "boss": { "wave": "noise", "f0": 300, "f1": 40, "dur": 0.8, "vol": 0.3, "gap": 0.5 }
+}

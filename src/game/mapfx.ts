@@ -39,3 +39,14 @@ export function fogLevel(f: Fog, t: number) {
   const edge = f.length / 4;
   return Math.min(1, into / edge, (f.length - into) / edge);
 }
+
+// Décor dessiné (spec §9) : un objet au plus par case, placé et choisi par hachage ; aucune collision.
+export interface Decor {
+  cell: number;
+  chance: number;
+  sprites: string[];
+}
+export function decorAt(d: Decor, cx: number, cy: number): [number, number, string] | null {
+  if ((cx | cy) === 0 || hash(cx, cy, 7) >= d.chance) return null;
+  return [(cx + 0.15 + hash(cx, cy, 8) * 0.7) * d.cell, (cy + 0.15 + hash(cx, cy, 9) * 0.7) * d.cell, d.sprites[Math.floor(hash(cx, cy, 10) * d.sprites.length)]];
+}

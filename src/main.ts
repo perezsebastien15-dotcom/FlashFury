@@ -1,11 +1,14 @@
-import { Application, Sprite } from 'pixi.js';
+import { Application, Container, Sprite } from 'pixi.js';
+import { playSounds, unlockAudio } from './audio/sfx';
 import GAME from './data/game.json';
 import { type CharacterId, ENEMY_IDS, Game, type Input, type MapId, STEP } from './game/Game';
 import type { Choice } from './game/levelup';
 import { allowedWeapons, applyRun, runStats } from './game/meta';
+import { EVOLUTIONS, GEAR_IDS, isEvolution } from './game/stats';
 import { ACT_BACK, ACT_BAN, ACT_DOWN, ACT_FULL, ACT_LEFT, ACT_OK, ACT_PAUSE, ACT_REROLL, ACT_RIGHT, ACT_UP, Pad } from './input/Gamepad';
 import { TouchControls } from './input/TouchControls';
 import { Hud } from './render/Hud';
+import { buildAtlas, RIG, RIG_SCALE } from './render/atlas';
 import { Scene } from './render/Scene';
 import { QUALITY, settings } from './settings';
 import { connectHub } from './storage/hub';
@@ -24,7 +27,7 @@ const STRESS = Math.min(GAME.enemyMax, Math.max(0, Number(new URLSearchParams(lo
 
 const pad = new Pad();
 const controls = new TouchControls(app.canvas, pad);
-const scene = new Scene(app);
+const scene = new Scene(app, await buildAtlas(app));
 const hud = new Hud(app, scene.tex);
 const input: Input = { moveX: 0, moveY: 0 };
 let game = new Game();
@@ -36,7 +39,21 @@ let runOpen = false; // run en cours dont le bilan n'est pas encore versé à la
 // Sprites de l'atlas en images pour les menus (Book, choix du perso), extraits à la demande puis gardés.
 const icons = new Map<string, string>();
 function icon(key: string) {
-  if (!icons.has(key)) icons.set(key, scene.tex[key] ? (app.renderer.extract.canvas(new Sprite(scene.tex[key])) as HTMLCanvasElement).toDataURL() : '');
+  if (!icons.has(key)) {
+    // « char:<perso> » : le pantin complet, contours puis pièces ; sinon un sprite de l'atlas.
+    let target: Container | null = scene.tex[key] ? new Sprite(scene.tex[key]) : null;
+    if (key.startsWith('char:')) {
+      target = new Container();
+      for (const suffix of ['_o', '']) for (const [part, jx, jy] of RIG) {
+        const sp = new Sprite(scene.tex[`${key.slice(5)}_${part}${suffix}`]);
+        sp.anchor.set(jx / 100, jy / 100);
+        sp.position.set((jx - 50) * RIG_SCALE, (jy - 50) * RIG_SCALE);
+        target.addChild(sp);
+      }
+    }
+    icons.set(key, target ? (app.renderer.extract.canvas({ target, resolution: 2 }) as HTMLCanvasElement).toDataURL() : '');
+    target?.destroy({ children: true });
+  }
   return icons.get(key)!;
 }
 
@@ -169,7 +186,13 @@ function gameOver() {
   state = 'over';
   menu.inGame = false;
   const r = endRun();
-  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills, victory: game.victory, reaperKills: game.reaperKills, doublons: r.doublons, unlocked: r.unlocked } });
+  menu.show('over', { summary: { time: game.time, level: game.level, kills: game.kills, victory: game.victory, reaperKills: game.reaperKills, doublons: r.doublons, unlocked: r.unlocked, weapons: weaponDamage() } });
+}
+
+// Dégâts par arme pour l'écran de fin ; une évolution compte aussi ce qu'a fait son arme avant d'évoluer.
+function weaponDamage() {
+  const d = game.damageBy;
+  return game.weapons.map((w) => ({ id: w.id as string, damage: d[w.wi] + (isEvolution(w.id) ? d[GEAR_IDS.indexOf(EVOLUTIONS[w.id].weapon)] : 0) })).sort((a, b) => b.damage - a.damage);
 }
 
 // Retour (B de la manette, Échap) : pause en jeu, reprise en pause, retour au titre ailleurs. Rien pendant un level up.
@@ -183,7 +206,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') back();
 });
 // Toucher l'écran ou cliquer : on repasse en mode tactile/souris (cadre de sélection manette masqué).
-window.addEventListener('pointerdown', () => (pad.active = false));
+window.addEventListener('pointerdown', () => {
+  pad.active = false;
+  unlockAudio();
+});
+window.addEventListener('keydown', unlockAudio);
 // Manette débranchée en plein run : pause (spec §3).
 window.addEventListener('gamepaddisconnected', pause);
 
@@ -196,6 +223,7 @@ app.ticker.add((tk) => {
 
   // Manette : Start = pause / reprise ; hors jeu, croix ou stick + A pour valider, B pour revenir, LB/RB onglets.
   pad.poll();
+  if (pad.pressed) unlockAudio();
   if (pad.hit(ACT_FULL)) toggleFullscreen();
   if (pad.hit(ACT_PAUSE) && (state === 'playing' || state === 'paused')) state === 'playing' ? pause() : resume();
   else if (state !== 'playing' && pad.shoulder) menu.tab(pad.shoulder);
@@ -211,6 +239,11 @@ app.ticker.add((tk) => {
   scene.scale = app.screen.height / GAME.viewHeight;
   game.setView(app.screen.width / scene.scale, GAME.viewHeight);
 
+  // Hit-stop (mort d'un boss) : le jeu se fige quelques centièmes de seconde.
+  if (game.hitStop > 0 && state === 'playing') {
+    game.hitStop -= dt;
+    acc = 0;
+  }
   while (acc >= STEP && state === 'playing') {
     acc -= STEP;
     controls.read(input);
@@ -220,6 +253,7 @@ app.ticker.add((tk) => {
     else if (game.pendingLevels) levelUp();
   }
   if (state !== 'playing') acc = 0;
+  playSounds(game.sounds);
 
   if (state !== 'menu') {
     scene.render(game, state === 'playing' ? acc / STEP : 1, state === 'playing' ? dt : 0);
