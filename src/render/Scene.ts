@@ -2,7 +2,7 @@ import { type Application, Container, Graphics, Particle, ParticleContainer, Spr
 import GAME from '../data/game.json';
 import WEAPONS from '../data/weapons.json';
 import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS, WEAPON_IDS } from '../game/Game';
-import { buildAtlas, paperTile } from './atlas';
+import { buildAtlas, MARIN_RIG, MARIN_SCALE, paperTile } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
 // Chaque frame, les `count` premières sont recopiées dans le conteneur (le tableau garde sa capacité).
@@ -47,7 +47,12 @@ export class Scene {
   private readonly thorns: Layer; // épines ennemies
   private readonly pickupTex: Texture[];
   private readonly fx = new Graphics();
-  private readonly player: Sprite;
+  private readonly player = new Container();
+  private readonly limbs: [Sprite, number][] = []; // pièces du pantin qui balancent, avec leur sens
+  private stride = 0; // phase de marche : avance avec la distance parcourue, donc s'arrête avec le jeu
+  private swing = 0;
+  private lastX = 0;
+  private lastY = 0;
   private readonly hpBar = new Graphics();
   private readonly enemyTex: Texture[];
   private readonly shotTex: Texture[];
@@ -67,8 +72,16 @@ export class Scene {
     this.items = new Layer(this.tex.chest, GAME.pickupMax);
     this.thorns = new Layer(this.tex.thorn, GAME.hazardMax);
     this.pickupTex = PICKUP_KINDS.map((k) => this.tex[k]);
-    this.player = new Sprite(this.tex.player);
-    this.player.anchor.set(0.5);
+    // Pantin : tous les contours d'abord (ils fusionnent en une seule silhouette écusson), puis les pièces.
+    for (const suffix of ['_o', '']) {
+      for (const [part, jx, jy, dir] of MARIN_RIG) {
+        const sp = new Sprite(this.tex[`marin_${part}${suffix}`]);
+        sp.anchor.set(jx / 100, jy / 100);
+        sp.position.set((jx - 50) * MARIN_SCALE, (jy - 50) * MARIN_SCALE);
+        this.player.addChild(sp);
+        if (dir) this.limbs.push([sp, dir]);
+      }
+    }
     this.world.addChild(this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
     this.shotTex = WEAPON_IDS.map((id) => this.tex[WEAPONS[id].sprite] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
@@ -82,8 +95,8 @@ export class Scene {
 
   // Remet la caméra sur le joueur sans glissement (nouveau run).
   snap(game: Game) {
-    this.camX = game.player.x;
-    this.camY = game.player.y;
+    this.camX = this.lastX = game.player.x;
+    this.camY = this.lastY = game.player.y;
   }
 
   // a : fraction du pas suivant déjà écoulée (interpolation entre les deux derniers pas) ; dt : s réelles (caméra).
@@ -178,6 +191,15 @@ export class Scene {
 
     this.player.position.set(px, py);
     this.player.scale.x = pl.faceX < -0.1 ? -1 : pl.faceX > 0.1 ? 1 : this.player.scale.x;
+    // Marche : bras et jambes balancent tant qu'il avance, puis reviennent au repos.
+    const moved = Math.hypot(px - this.lastX, py - this.lastY);
+    this.lastX = px;
+    this.lastY = py;
+    this.stride += moved * GAME.walk.stride;
+    const target = moved > 0.01 ? GAME.walk.swing : 0;
+    this.swing += (target - this.swing) * Math.min(1, dt * GAME.walk.settle);
+    const rot = Math.sin(this.stride) * this.swing;
+    for (const [sp, dir] of this.limbs) sp.rotation = rot * dir;
     this.player.alpha = pl.iframes > 0 && Math.floor(pl.iframes * 20) % 2 ? 0.45 : 1; // clignote pendant l'invulnérabilité
     // Barre de PV sous le perso.
     const bw = 40;

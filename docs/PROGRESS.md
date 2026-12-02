@@ -1,5 +1,18 @@
 # Avancement — FLASH FURY
 
+## Hors phase — Marin provisoire (2026-12-02)
+
+**Fait**
+- Le joueur n'est plus une tête : c'est le Marin en chibi flash avec un contour écusson (crème + noir), le style retenu sur la planche de styles.
+- Dessiné en SVG dans `render/atlas.ts` (rendu par le parseur SVG de Pixi), découpé en pantin : jambes et bras pivotent sur leurs articulations. 10 petits sprites de 48×48 dans l'atlas (5 pièces + leurs contours).
+- Marche par code : la phase avance avec la distance parcourue, donc l'animation s'arrête quand il s'arrête et se fige avec la pause. Réglages dans `game.json` → `walk` (`stride`, `swing`, `settle`).
+
+**Connu**
+- Le seul perso jouable reste le Tatoueur : il porte le look du Marin jusqu'à la phase 7 (persos), qui donnera un sprite par perso.
+- Provisoire : les sprites SVG finaux arrivent en phase 8.
+
+**Tester** : lancer un run et se déplacer, les bras et les jambes balancent ; à l'arrêt, il revient au repos.
+
 ## Phase 5 — Boss et Faucheuse (2026-12-02) ✅
 
 **Fait**

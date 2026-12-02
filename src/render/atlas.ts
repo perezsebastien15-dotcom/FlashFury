@@ -1,4 +1,4 @@
-import { type Application, Graphics, Rectangle, Texture } from 'pixi.js';
+import { type Application, Container, Graphics, Rectangle, Texture } from 'pixi.js';
 
 // Un seul atlas de textures, dessiné au démarrage : tous les sprites partagent la même source, ce qui permet à un
 // ParticleContainer de les afficher en un seul appel de dessin.
@@ -12,12 +12,49 @@ const GREEN = 0x2e7d32;
 const GOLD = 0xe0a526;
 
 type Draw = (g: Graphics) => void;
+
+// Le Marin provisoire (chibi flash + contour écusson, planche de styles validée par Seb), dessiné en SVG sur 100×100
+// puis réduit en sprite 48×48. Découpé en pantin : chaque membre pivote sur son articulation (marche par code, spec §2).
+// [pièce, x, y de l'articulation sur 100, sens du balancement] ; ordre = ordre d'affichage.
+export const MARIN_RIG = [['lb', 45.5, 70, 1], ['lf', 54.5, 70, -1], ['ab', 37, 57, -1], ['bd', 50, 50, 0], ['af', 63, 57, 1]] as const;
+export const MARIN_SCALE = 0.48;
+type RigPart = (typeof MARIN_RIG)[number][0];
+type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; pants: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string };
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
+const MARIN: Pal = { line: hex(INK), lw: 4.5, shirt: hex(PAPER), collar: hex(NAVY), stripe: hex(PAPER), pants: hex(NAVY), cap: hex(PAPER), skin: hex(SKIN), scarf: hex(RED), shoe: hex(INK), cheek: hex(RED) };
+// Contour écusson : la même pièce, toute d'une couleur, en trait large (encre puis papier par-dessus).
+const mono = (n: number, lw: number): Pal => {
+  const c = hex(n);
+  return { line: c, lw, shirt: c, collar: c, stripe: c, pants: c, cap: c, skin: c, scarf: c, shoe: c, cheek: c };
+};
+function marinSvg(p: Pal): Record<RigPart, string> {
+  const lw = p.lw * MARIN_SCALE; // la réduction (scaleTransform) ne touche pas l'épaisseur des traits : on la fait ici
+  const o = `stroke="${p.line}" stroke-width="${lw}" stroke-linejoin="round" stroke-linecap="round"`;
+  const d = (w: number) => `stroke="${p.line}" stroke-width="${lw * w}" stroke-linecap="round" fill="none"`;
+  return {
+    lb: `<path d="M41 69L38 87H51L50 69Z" fill="${p.pants}" ${o}/><ellipse cx="43.5" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
+    lf: `<path d="M50 69L49 87H62L59 69Z" fill="${p.pants}" ${o}/><ellipse cx="57" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
+    ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.skin}" ${o}/>`,
+    bd: `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.pants}" ${o}/>` +
+      `<path d="M37 53L50 65L63 53L58 50.5L50 58L42 50.5Z" fill="${p.collar}" ${o}/><path d="M40 53.5L50 62.5L60 53.5" stroke="${p.stripe}" stroke-width="${1.6 * MARIN_SCALE}" fill="none"/>` +
+      `<path d="M48.5 63L45.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M51.5 63L54.5 71L50 69Z" fill="${p.scarf}" ${o}/><path d="M45.5 59H54.5L50 64Z" fill="${p.scarf}" ${o}/>` +
+      `<circle cx="33.5" cy="35" r="4.5" fill="${p.skin}" ${o}/><circle cx="50" cy="33" r="19" fill="${p.skin}" ${o}/>` +
+      `<path d="M48 29.8L55 28.6M58.5 28.6L64.5 30" ${d(0.8)}/><circle cx="52.5" cy="34.5" r="2.4" fill="${p.line}"/><circle cx="61" cy="34.5" r="2.4" fill="${p.line}"/>` +
+      `<path d="M58 36Q61.5 40 57 41" ${d(0.55)}/><circle cx="64" cy="40" r="2.6" fill="${p.cheek}" opacity="0.45"/>` +
+      `<path d="M47 46Q43 46 42.5 42Q46 44.5 50 43.5Q55 41 57 43Q59 41 64 43.5Q67.5 44.5 70 41.5Q69.5 46 64.5 46.5Q59.5 46.5 57 45Q54 47 47 46Z" fill="${p.line}"/>` +
+      `<path d="M31 25.5Q34 11 50 10Q65 11 67 23.5Q50 19 31 25.5Z" fill="${p.cap}" ${o}/><path d="M28.5 26Q50 18.5 70.5 23.5L71 28.5Q50 23.5 29 31Z" fill="${p.cap}" ${o}/>`,
+    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${p.scarf}"/>`,
+  };
+}
+const marinCell = (svg: string): [number, number, Draw] => [48, 48, (g) => {
+  g.scaleTransform(MARIN_SCALE).svg(`<svg xmlns="http://www.w3.org/2000/svg">${svg}</svg>`);
+}];
+const [mFill, mInk, mPaper] = [marinSvg(MARIN), marinSvg(mono(INK, 15)), marinSvg(mono(PAPER, 10))];
+// marin_xx_o : contour écusson de la pièce (affiché sous toutes les pièces), marin_xx : la pièce.
+const MARIN_SPRITES = Object.fromEntries(MARIN_RIG.flatMap(([k]) => [[`marin_${k}_o`, marinCell(mInk[k] + mPaper[k])], [`marin_${k}`, marinCell(mFill[k])]]));
+
 const SPRITES: Record<string, [number, number, Draw]> = {
-  player: [48, 48, (g) => {
-    g.circle(24, 26, 16).fill(SKIN).stroke({ color: INK, width: 4 });
-    g.arc(24, 24, 16, Math.PI, 0).lineTo(40, 18).lineTo(8, 18).fill(RED).stroke({ color: INK, width: 3 });
-    g.circle(18, 28, 2.5).circle(30, 28, 2.5).fill(INK);
-  }],
+  ...MARIN_SPRITES,
   skull: [40, 40, (g) => {
     g.roundRect(13, 22, 14, 12, 3).fill(PAPER).stroke({ color: INK, width: 3 });
     g.circle(20, 17, 13).fill(PAPER).stroke({ color: INK, width: 3 });
@@ -215,10 +252,9 @@ function drop(g: Graphics, color: number) {
   g.circle(6, 13, 1.5).fill({ color: PAPER, alpha: 0.7 });
 }
 
-export type SpriteKey = keyof typeof SPRITES;
 
 export function buildAtlas(app: Application): Record<string, Texture> {
-  const g = new Graphics();
+  const g = new Container();
   const frames: Record<string, Rectangle> = {};
   // Rangées de ROW px au plus : une texture trop large dépasse la taille max des GPU mobiles.
   const ROW = 1000;

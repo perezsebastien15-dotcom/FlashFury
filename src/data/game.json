@@ -12,6 +12,11 @@
   "magnetSpeed": 520,
   "pickupRadius": 18,
   "cameraSmooth": 10,
+  "walk": {
+    "stride": 0.07,
+    "swing": 0.35,
+    "settle": 12
+  },
   "gems": [
     {
       "min": 25,
