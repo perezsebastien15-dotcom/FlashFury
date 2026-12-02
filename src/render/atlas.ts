@@ -172,8 +172,8 @@ const BOSS_LOOKS: Record<string, Look> = {
     torso: (p, o) => `<path d="M34 54Q50 48 66 54Q66 72 70 90Q50 94 30 90Q34 72 34 54Z" fill="${p.shirt}" ${o}/><path d="M38 68Q50 71 62 68" stroke="${C.gold}" stroke-width="2.5" fill="none"/>`,
     hat: (_p, o) => `<path d="M30 62Q20 30 34 13Q48 3 63 9Q76 17 73 35Q71 47 66 56L62 52Q68 41 66 30Q62 21 51 21Q40 23 38 34Q38 46 44 56Z" fill="${C.ink}" ${o}/>`,
     face: (p) => skullFace(p),
-    arms: ['', `<path d="M64 94L79 5" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/><path d="M64 94L79 5" stroke="${C.skin}" stroke-width="2.5" stroke-linecap="round"/>` +
-      `<path d="M79 6Q56 -1 30 16Q55 8 77 15Z" fill="${C.paper}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/>`],
+    arms: ['', `<path d="M64 94L79 2" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/><path d="M64 94L79 2" stroke="${C.skin}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="M80 3Q48 -12 8 18Q48 2 78 18Z" fill="${C.paper}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/>`],
   },
 };
 for (const [id, look] of Object.entries(BOSS_LOOKS)) addRig(id, look.pal, (p) => charSvg(look, p), BOSS_PX, BOSS_PAD);
