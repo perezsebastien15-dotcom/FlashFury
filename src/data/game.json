@@ -48,6 +48,10 @@
   "slowFactor": 0.5,
   "knockDecay": 8,
   "critMul": 2,
+  "autoQuality": {
+    "fps": 45,
+    "seconds": 3
+  },
   "juice": {
     "numbers": 60,
     "numberLife": 0.6,
