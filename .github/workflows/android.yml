@@ -1,6 +1,6 @@
 name: APK debug
 
-# APK debug à chaque push sur main et sur chaque PR : artefact Actions + lien direct (pré-release) poussé sur ntfy.
+# APK debug à chaque push sur main et sur chaque PR (artefact Actions) ; celle de main a en plus un lien direct poussé sur ntfy.
 on:
   push:
     branches: [main]
@@ -41,19 +41,19 @@ jobs:
           name: flashfury-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
-      # Lien direct sans compte GitHub : l'APK est publiée dans une pré-release par PR (apk-pr-N) ou pour main (apk-main),
-      # remplacée à chaque build. Puis notification ntfy (secret NTFY_TOPIC ; NTFY_URL facultatif, ntfy.sh par défaut).
+      # Lien direct sans compte GitHub : l'APK de main est publiée dans la pré-release apk-main, remplacée à chaque build,
+      # puis notifiée sur ntfy (secret NTFY_TOPIC ; NTFY_URL facultatif, ntfy.sh par défaut).
+      # Pas pour les PR : leur numéro de build est plus petit que celui de main qui suit, et l'installer par-dessus
+      # serait une rétrogradation qu'Android refuse sans désinstaller. L'APK d'une PR reste en artefact Actions.
       - name: Publier l'APK et notifier
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           NTFY_URL: ${{ secrets.NTFY_URL }}
-          PR: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SHA: ${{ github.sha }}
         run: |
-          TAG=apk-main; [ -z "$PR" ] || TAG="apk-pr-$PR"
+          TAG=apk-main
           NAME="flashfury-${TAG#apk-}-${{ github.run_number }}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "$NAME"
           gh release delete "$TAG" --cleanup-tag -y 2>/dev/null || true
@@ -61,7 +61,7 @@ jobs:
           URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$NAME"
           echo "APK : $URL"
           [ -n "$NTFY_TOPIC" ] || { echo "NTFY_TOPIC absent : pas de notification"; exit 0; }
-          MSG="${PR:+PR #$PR : $PR_TITLE}"; MSG="${MSG:-main}"
+          MSG="main : $(git log -1 --format=%s "$SHA" | cut -c1-80)"
           jq -n --arg t "$NTFY_TOPIC" --arg m "$MSG (build ${{ github.run_number }})" --arg u "$URL" \
             '{topic:$t, title:"APK FlashFury prête", message:$m, tags:["package"], click:$u,
               actions:[{action:"view", label:"Télécharger", url:$u, clear:true}]}' \

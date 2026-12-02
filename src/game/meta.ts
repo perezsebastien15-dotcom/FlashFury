@@ -50,6 +50,9 @@ export function isUnlocked(m: Meta, kind: UnlockKind, id: string) {
 export const allowedWeapons = (m: Meta): WeaponId[] => WEAPON_IDS.filter((id) => isUnlocked(m, 'weapon', id));
 
 // Boutique : prix ×1,5 par rang déjà acheté.
+// Date de la sauvegarde : toujours après la précédente, même si l'horloge de l'appareil retarde sur celle d'un autre.
+const stamp = (m: Meta, now = Date.now()) => Math.max(now, m.updatedAt + 1);
+
 export const shopPrice = (id: ShopId, rank: number) => Math.round(SHOP[id].price * 1.5 ** rank);
 export function canBuy(m: Meta, id: ShopId) {
   const r = m.shop[id] ?? 0;
@@ -60,14 +63,14 @@ export function buy(m: Meta, id: ShopId): boolean {
   const r = m.shop[id] ?? 0;
   m.doublons -= shopPrice(id, r);
   m.shop[id] = r + 1;
-  m.updatedAt = Date.now();
+  m.updatedAt = stamp(m);
   return true;
 }
 // Remboursement : tout ce qui a été dépensé revient, les rangs repartent de zéro.
 export function refund(m: Meta) {
   for (const id of SHOP_IDS) for (let r = 0; r < (m.shop[id] ?? 0); r++) m.doublons += shopPrice(id, r);
   m.shop = {};
-  m.updatedAt = Date.now();
+  m.updatedAt = stamp(m);
 }
 
 // Stats de départ d'un run : base + bonus du perso + rangs de boutique.
@@ -114,6 +117,6 @@ export function applyRun(prev: Meta, r: RunRecord, now = Date.now()): { meta: Me
   m.book = union(m.book, r.seen);
   const unlocked = ACHIEVEMENT_IDS.filter((a) => !m.achievements.includes(a) && earned(ACHIEVEMENTS[a], m, r));
   m.achievements.push(...unlocked);
-  m.updatedAt = now;
+  m.updatedAt = stamp(prev, now);
   return { meta: m, doublons, unlocked };
 }

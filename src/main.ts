@@ -14,8 +14,8 @@ import { Hud } from './render/Hud';
 import { buildAtlas, RIG, RIG_SCALE } from './render/atlas';
 import { Scene } from './render/Scene';
 import { QUALITY, settings } from './settings';
-import { connectHub } from './storage/hub';
-import { loadSave, meta, writeSave } from './storage/save';
+import { connectHub, hubScore } from './storage/hub';
+import { loadSave, meta, syncHub, writeSave } from './storage/save';
 import { Menu, toggleFullscreen } from './ui/Menu';
 
 const app = new Application();
@@ -24,6 +24,7 @@ document.body.appendChild(app.canvas);
 
 await loadSave(); // applique les réglages sauvegardés sur l'appareil
 await connectHub(); // VPS : connexion obligatoire, réglages du compte
+await syncHub(); // méta du compte fusionnée avec celle de l'appareil
 
 // Mode stress (spec §12, CLAUDE.md) : ?stress=500 maintient 500 ennemis, joueur invulnérable, compteurs affichés.
 const STRESS = Math.min(GAME.enemyMax, Math.max(0, Number(new URLSearchParams(location.search).get('stress')) || 0));
@@ -182,6 +183,7 @@ function endRun() {
   const r = applyRun(meta, game.record());
   Object.assign(meta, r.meta);
   writeSave();
+  hubScore(game.time);
   return r;
 }
 
