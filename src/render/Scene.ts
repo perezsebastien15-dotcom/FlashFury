@@ -1,10 +1,10 @@
 import { type Application, BitmapFont, BitmapText, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
 import GAME from '../data/game.json';
-import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_SPLASH, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
+import { ENEMY_DEFS, ENEMY_IDS, FX_BOLT, FX_BURST, FX_SPLASH, FX_WHIP, type Game, H_THORN, H_WARN, isBoss, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS } from '../game/Game';
 import { GEAR_IDS, gearSprite } from '../game/stats';
 import { decorAt, fogLevel, inWater, waterPool } from '../game/mapfx';
 import { QUALITY, settings } from '../settings';
-import { paperTile, RIG, RIG_SCALE } from './atlas';
+import { BOSS_PAD, BOSS_PX, BOSS_SCALE, paperTile, RIG, RIG_SCALE, WHITE } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
 // Chaque frame, les `count` premières sont recopiées dans le conteneur (le tableau garde sa capacité).
@@ -34,6 +34,12 @@ class Layer {
 
 const MARKED = 0x6f8fc0; // marqué par la Poupée (teinte multipliée : crâne bleuté)
 const SLOWED = 0xe8b48a; // charmé / dans une flaque
+const FLASH = [WHITE];
+const NO_FILTER: never[] = [];
+
+// Boss en pantin (comme le joueur) : quelques pantins préparés, attribués aux boss présents à chaque frame.
+type BossRig = { c: Container; parts: [Sprite, string][]; limbs: [Sprite, number][]; id: string; x: number; y: number; stride: number; swing: number };
+const BOSS_RIGS = 4;
 
 // Rendu du run : caméra centrée sur le joueur (lissée), carte infinie, pools affichés par ParticleContainer.
 export class Scene {
@@ -52,6 +58,8 @@ export class Scene {
   private readonly player = new Container();
   private readonly limbs: [Sprite, number][] = []; // pièces du pantin qui balancent, avec leur sens
   private readonly rig: [Sprite, string][] = []; // chaque pièce et sa clé sans le perso (« bd_o »…)
+  private readonly bosses: BossRig[] = [];
+  private readonly bossLayer = new Container();
   private readonly numbers: BitmapText[] = []; // chiffres de dégâts préalloués (spec §11 : 60 au plus)
   private readonly numberLayer = new Container();
   private readonly hitTex: Texture[]; // silhouette blanche de chaque ennemi touché
@@ -92,7 +100,23 @@ export class Scene {
         if (dir) this.limbs.push([sp, dir]);
       }
     }
-    this.world.addChild(this.terrain, this.decor.pc, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.numberLayer);
+    for (let b = 0; b < BOSS_RIGS; b++) {
+      const r: BossRig = { c: new Container(), parts: [], limbs: [], id: '', x: 0, y: 0, stride: 0, swing: 0 };
+      for (const suffix of ['_o', '']) {
+        for (const [part, jx, jy, dir] of RIG) {
+          const sp = new Sprite();
+          sp.anchor.set((jx + BOSS_PAD) / (100 + 2 * BOSS_PAD), (jy + BOSS_PAD) / (100 + 2 * BOSS_PAD));
+          sp.position.set(((jx - 50) * BOSS_PX) / 100, ((jy - 50) * BOSS_PX) / 100);
+          r.c.addChild(sp);
+          r.parts.push([sp, `${part}${suffix}`]);
+          if (dir) r.limbs.push([sp, dir]);
+        }
+      }
+      r.c.visible = false;
+      this.bosses.push(r);
+      this.bossLayer.addChild(r.c);
+    }
+    this.world.addChild(this.terrain, this.decor.pc, this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.bossLayer, this.thorns.pc, this.shots.pc, this.fx, this.player, this.numberLayer);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
     this.hitTex = ENEMY_DEFS.map((d) => this.tex[`${d.sprite}_hit`] ?? this.tex[d.sprite]);
     BitmapFont.install({ name: 'dmg', style: { fontFamily: 'Georgia, serif', fontWeight: '700', fontSize: 28, fill: 0xffffff, stroke: { color: 0x141414, width: 5 } }, chars: [['0', '9']], resolution: 2 });
@@ -152,7 +176,30 @@ export class Scene {
       p.texture = this.gemTex(g.value[i]);
     });
     const e = game.enemies.f;
+    let slot = 0;
     this.enemies.sync(game.enemies.count, (p, i) => {
+      if (isBoss(e.type[i]) && slot < BOSS_RIGS) {
+        const r = this.bosses[slot++];
+        const id = ENEMY_IDS[e.type[i]];
+        const [x, y] = [L(e.px[i], e.x[i]), L(e.py[i], e.y[i])];
+        if (r.id !== id) {
+          r.id = id;
+          for (const [sp, key] of r.parts) sp.texture = this.tex[`${id}_${key}`];
+          [r.x, r.y, r.stride, r.swing] = [x, y, 0, 0];
+        }
+        const sc = BOSS_SCALE(id);
+        const moved = Math.hypot(x - r.x, y - r.y);
+        [r.x, r.y] = [x, y];
+        r.stride += (moved * GAME.walk.stride * 48) / (BOSS_PX * sc); // pas plus amples pour un grand pantin
+        r.swing += ((moved > 0.01 ? GAME.walk.swing : 0) - r.swing) * Math.min(1, dt * GAME.walk.settle);
+        for (const [sp, dir] of r.limbs) sp.rotation = Math.sin(r.stride) * r.swing * dir;
+        r.c.position.set(x, y);
+        r.c.scale.set(e.x[i] > pl.x ? -sc : sc, sc); // regarde le joueur
+        r.c.filters = e.flash[i] > 0 ? FLASH : NO_FILTER;
+        r.c.tint = e.mark[i] ? MARKED : e.slow[i] > 0 ? SLOWED : 0xffffff;
+        r.c.visible = true;
+        return false;
+      }
       p.x = L(e.px[i], e.x[i]);
       p.y = L(e.py[i], e.y[i]);
       p.texture = e.flash[i] > 0 ? this.hitTex[e.type[i]] : this.enemyTex[e.type[i]];
@@ -161,6 +208,7 @@ export class Scene {
       p.scaleY = s;
       p.tint = e.mark[i] ? MARKED : e.slow[i] > 0 ? SLOWED : 0xffffff;
     });
+    for (let b = slot; b < BOSS_RIGS; b++) this.bosses[b].c.visible = false;
     this.rings.sync(game.enemies.count, (p, i) => {
       if (!e.elite[i]) return false;
       p.x = L(e.px[i], e.x[i]);
@@ -285,14 +333,14 @@ export class Scene {
     f.circle(px, py, r * 1.35).fill({ color: 0x8a8578, alpha: 0.45 * k }).circle(px, py, r).cut();
   }
 
-  // Éclairs du Serpent, coups de Chaîne, explosions de la Poupée : quelques traits redessinés à chaque frame.
+  // Éclairs (arme Éclair), coups de Chaîne, explosions de la Poupée : quelques traits redessinés à chaque frame.
   private drawFx(game: Game) {
     const g = this.fx;
     const f = game.fx.f;
     g.clear();
     for (let i = 0; i < game.fx.count; i++) {
       const a = f.life[i] / f.max[i];
-      if (f.kind[i] === FX_BOLT) g.moveTo(f.x[i], f.y[i]).lineTo(f.x2[i], f.y2[i]).stroke({ color: 0x2e7d32, width: 5 * a + 1, alpha: a });
+      if (f.kind[i] === FX_BOLT) g.moveTo(f.x[i], f.y[i]).lineTo(f.x2[i], f.y2[i]).stroke({ color: 0x141414, width: 7 * a + 3, alpha: a }).moveTo(f.x[i], f.y[i]).lineTo(f.x2[i], f.y2[i]).stroke({ color: 0xe0a526, width: 4 * a + 1, alpha: a });
       else if (f.kind[i] === FX_WHIP) g.rect(Math.min(f.x[i], f.x[i] + f.x2[i]), f.y[i], Math.abs(f.x2[i]), f.y2[i]).fill({ color: 0x141414, alpha: 0.35 * a });
       else if (f.kind[i] === FX_SPLASH) {
         // Éclaboussure d'encre : gouttes qui s'écartent du centre (coupées en qualité basse).

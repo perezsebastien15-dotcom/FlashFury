@@ -50,7 +50,7 @@ export function fireWeapon(g: Game, w: OwnedWeapon, shot: number) {
       break;
     }
     case 'chain': {
-      // Serpent : `amount` éclairs, chacun saute `jumps` fois vers l'ennemi le plus proche pas encore touché.
+      // Éclair (id serpent) : `amount` éclairs, chacun saute `jumps` fois vers l'ennemi le plus proche pas encore touché.
       for (let c = 0; c < s.amount; c++) {
         let x = p.x;
         let y = p.y;

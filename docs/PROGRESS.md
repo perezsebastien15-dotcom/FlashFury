@@ -1,5 +1,14 @@
 # Avancement — FLASH FURY
 
+## Retouches de la planche des items n°1 (2026-12-02) ✅
+- **Boss en pantins corps entier**, animés comme le joueur (bras et jambes qui balancent en marchant, regard vers le joueur, flash blanc au coup) : Kraken (tentacules = membres), Tatoueur fou (tignasse, lunettes, dermographe géant), Calavera (tête de mort en sucre, roses, robe), Baron du Bayou (haut-de-forme, canne, cigare), Faucheuse (capuche, robe, faux). Pièces dessinées à 120 px avec marge (`BOSS_PX`, `BOSS_PAD`) ; 4 pantins de boss préparés dans `Scene` ; le sprite fixe du Book est le pantin au repos.
+- **Tatoueur** : banane rockabilly, débardeur, bras tatoués, boucle d'oreille (plus de casquette, ne ressemble plus au Biker). Gabarit : option `arms` (dessin en plus sur les bras).
+- **Armes** : Dermographe = simple aiguille ; Hirondelles = vraie hirondelle ; Rose épineuse = grande rose old school qui remplit la zone, couronne de tige à longues épines ; Serpent renommé **Éclair** (id `serpent` gardé pour les sauvegardes), icône éclair, éclairs en jeu dorés cernés d'encre ; Crâne enflammé = crâne d'origine + flammes.
+- **Évolutions** avec leur propre dessin : Machine rotative (faisceau d'aiguilles dorées), Hydre (trois éclairs), Couronne de crânes (crâne couronné). Nuée et Rose éternelle reprennent l'hirondelle et la rose.
+- **Passifs** : Corde de chanvre = glène de cordage ; Cœur sacré = grande croix.
+- **Goutte verte** à la place de la bleue (`gem_green`).
+- **Rose sauvage** (ex-Rose carnivore) : rose old school.
+
 ## Musique (2026-12-02) ✅
 - **Musique générée en code** (`src/audio/music.ts`, Web Audio, comme les sons) : aucun fichier audio, zéro poids en plus dans l'APK.
 - Style psychobilly / surf : contrebasse slappée, guitare twang avec écho court, accords en contretemps, batterie.

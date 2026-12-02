@@ -93,7 +93,7 @@ export const PIERCE_ALL = 255;
 export const FOREVER = 1e9; // durée de vie des projectiles permanents (Rose, Boulet)
 
 // Dangers lâchés par les ennemis (pool hazards).
-export const H_THORN = 0; // épine de la Rose carnivore : blesse au contact
+export const H_THORN = 0; // épine de la Rose sauvage : blesse au contact
 export const H_TRAIL = 1; // traînée d'encre de la Méduse : ralentit
 export const H_WARN = 2; // zone d'avertissement d'une attaque de boss : se résout à la fin de sa vie
 

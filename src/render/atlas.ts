@@ -42,7 +42,7 @@ export const RIG_SCALE = 0.48;
 type RigPart = (typeof RIG)[number][0];
 // 'none' : pièce absente (col, foulard).
 type Pal = { line: string; lw: number; shirt: string; collar: string; stripe: string; legs: string; band: string; cap: string; skin: string; scarf: string; shoe: string; cheek: string; hair: string; sleeve?: string; glove?: string };
-type Look = { pal: Partial<Pal>; hat: (p: Pal, o: string) => string; face?: (p: Pal, o: string) => string; body?: (p: Pal, o: string) => string; torso?: (p: Pal, o: string) => string; mustache?: boolean };
+type Look = { pal: Partial<Pal>; hat: (p: Pal, o: string) => string; face?: (p: Pal, o: string) => string; body?: (p: Pal, o: string) => string; torso?: (p: Pal, o: string) => string; arms?: [string, string]; mustache?: boolean };
 const BASE: Pal = { line: C.ink, lw: 4.5, shirt: C.paper, collar: C.navy, stripe: C.paper, legs: C.navy, band: C.navy, cap: C.paper, skin: C.skin, scarf: C.red, shoe: C.ink, cheek: C.red, hair: C.ink };
 const LOOKS: Record<keyof typeof CHARACTERS, Look> = {
   marin: {
@@ -67,11 +67,14 @@ const LOOKS: Record<keyof typeof CHARACTERS, Look> = {
     hat: (p, o) => `<path d="M31 28Q32 12 50 11Q68 12 69 28Q50 22 31 28Z" fill="${p.cap}" ${o}/><path d="M32 26L23 30L25 35L33 29Z" fill="${p.cap}" ${o}/><circle cx="42" cy="18" r="1.3" fill="${C.paper}"/><circle cx="56" cy="16" r="1.3" fill="${C.paper}"/>`,
     face: (p) => `<path d="M38 41Q50 57 66 43Q64 53 52 54Q41 53 38 41Z" fill="${p.hair}"/><path d="M48 31H66V36Q57 38 48 36Z" fill="${p.line}"/>`,
   },
+  // Tatoueur : banane rockabilly, débardeur, bras tatoués, tablier ; rien sur la tête (le Biker a la casquette).
   tatoueur: {
-    pal: { collar: 'none', scarf: 'none', legs: C.ink, band: C.ink, cap: C.red },
-    mustache: true,
-    hat: (p, o) => `<path d="M31 26Q33 11 50 10Q66 11 68 25Q50 20 31 26Z" fill="${p.cap}" ${o}/><path d="M34 24L21 27L23 32L36 28Z" fill="${p.cap}" ${o}/>`,
-    body: (p, o) => `<path d="M41 58H59V77H41Z" fill="${p.line}" ${o}/><path d="M43 58L39 53M57 58L61 53" stroke="${p.line}" stroke-width="2.5"/><circle cx="50" cy="66" r="2.5" fill="${p.cheek}"/>`,
+    pal: { shirt: C.paper, sleeve: C.skin, collar: 'none', scarf: 'none', legs: C.navy, band: C.ink, hair: C.ink },
+    hat: (p, o) => `<path d="M31 30Q29 14 42 11Q50 3 62 7Q72 10 68 18Q71 24 69 28Q65 21 56 21Q44 22 36 25Q34 28 33 35Z" fill="${p.hair}" ${o}/><path d="M45 11Q55 8 63 11" stroke="${C.paper}" stroke-width="1.6" fill="none" stroke-linecap="round"/>` +
+      `<path d="M35 30V41" stroke="${p.hair}" stroke-width="4" stroke-linecap="round"/><circle cx="34" cy="42" r="1.8" fill="${C.gold}" stroke="${p.line}" stroke-width="1"/>`,
+    face: (p) => `<path d="M53 45Q58 47 63 45" stroke="${p.line}" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M57 48V51" stroke="${p.line}" stroke-width="2.4" stroke-linecap="round"/>`,
+    body: (p, o) => `<path d="M41 58H59V77H41Z" fill="${p.line}" ${o}/><path d="M43 58L39 53M57 58L61 53" stroke="${p.line}" stroke-width="2.5"/><path d="M50 63Q53 61 54 64Q53 68 50 70Q47 68 46 64Q47 61 50 63Z" fill="${C.red}"/>`,
+    arms: [`<path d="M31.5 60L34 62.5L31.5 65M30.5 69H34" stroke="${C.navy}" stroke-width="1.6" fill="none"/>`, `<path d="M66 59.5L68.5 62L66 64.5" stroke="${C.navy}" stroke-width="1.6" fill="none"/>`],
   },
   sorciere: {
     pal: { shirt: C.green, collar: C.gold, stripe: C.red, legs: C.green, band: C.green, cap: C.ink, scarf: 'none' },
@@ -96,7 +99,7 @@ function charSvg(look: Look, p: Pal): Record<RigPart, string> {
   return {
     lb: `<path d="M41 69L38 87H51L50 69Z" fill="${p.legs}" ${o}/><ellipse cx="43.5" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>${stripes}`,
     lf: `<path d="M50 69L49 87H62L59 69Z" fill="${p.legs}" ${o}/><ellipse cx="57" cy="89" rx="8" ry="3.6" fill="${p.shoe}" ${o}/>`,
-    ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.glove ?? p.skin}" ${o}/>`,
+    ab: `<path d="M37 55Q30 58 29.5 66L35 67Q36 61 39 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M29.5 66L29 72H35V67Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="32" cy="74.5" r="4" fill="${p.glove ?? p.skin}" ${o}/>${look.arms?.[0] ?? ''}`,
     bd: (look.torso ? look.torso(p, o) : `<path d="M35 55Q34 70 37 75H63Q66 70 65 55Q50 49 35 55Z" fill="${p.shirt}" ${o}/><path d="M37 68H63V76H37Z" fill="${p.band}" ${o}/>`) +
       (look.body ? look.body(p, o) : '') +
       (has(p.collar) ? `<path d="M37 53L50 65L63 53L58 50.5L50 58L42 50.5Z" fill="${p.collar}" ${o}/><path d="M40 53.5L50 62.5L60 53.5" stroke="${p.stripe}" stroke-width="1.6" fill="none"/>` : '') +
@@ -107,31 +110,104 @@ function charSvg(look: Look, p: Pal): Record<RigPart, string> {
       (look.mustache ? `<path d="M47 46Q43 46 42.5 42Q46 44.5 50 43.5Q55 41 57 43Q59 41 64 43.5Q67.5 44.5 70 41.5Q69.5 46 64.5 46.5Q59.5 46.5 57 45Q54 47 47 46Z" fill="${p.line}"/>` : '') +
       (look.face ? look.face(p, o) : '') +
       look.hat(p, o),
-    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${C.red}"/>`,
+    af: `<path d="M63 55Q70 57 70.5 65L65 66Q64 61 61 58Z" fill="${p.sleeve ?? p.shirt}" ${o}/><path d="M65 66L70.5 65L71 72H65.5Z" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68.5" cy="74.5" r="4.2" fill="${p.glove ?? p.skin}" ${o}/><circle cx="68" cy="68.8" r="1.3" fill="${C.red}"/>${look.arms?.[1] ?? ''}`,
   };
 }
-const rigSvg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 100 100">${inner}</svg>`;
+const rigSvg = (inner: string, px = 48) => `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 100 100">${inner}</svg>`;
 // <perso>_<pièce>_o : contour écusson de la pièce (affiché sous toutes les pièces) ; <perso>_<pièce> : la pièce.
 const CHARACTER_SPRITES: Record<string, Entry> = {};
-for (const [id, look] of Object.entries(LOOKS)) {
-  const p = { ...BASE, ...look.pal } as Pal;
-  const [fill, ink, paper] = [charSvg(look, p), charSvg(look, mono(p, C.ink, 15)), charSvg(look, mono(p, C.paper, 10))];
+// pad : marge (sur 100) autour du repère, pour les dessins qui débordent (faux, chapeaux) ; le sprite fait px × (1 + 2·pad/100).
+function addRig(id: string, pal: Partial<Pal>, parts: (p: Pal) => Record<RigPart, string>, px = 48, pad = 0) {
+  const p = { ...BASE, ...pal } as Pal;
+  const [fill, ink, paper] = [parts(p), parts(mono(p, C.ink, 15)), parts(mono(p, C.paper, 10))];
+  const entry = (inner: string): Entry => {
+    if (!pad) return svgEntry(rigSvg(inner, px));
+    const e = svgEntry(rigSvg(inner, px));
+    const m = (pad * px) / 100;
+    return { w: px + 2 * m, h: px + 2 * m, make: () => Object.assign(e.make(), { x: m, y: m }) };
+  };
   for (const [part] of RIG) {
-    CHARACTER_SPRITES[`${id}_${part}_o`] = svgEntry(rigSvg(ink[part] + paper[part]));
-    CHARACTER_SPRITES[`${id}_${part}`] = svgEntry(rigSvg(fill[part]));
+    CHARACTER_SPRITES[`${id}_${part}_o`] = entry(ink[part] + paper[part]);
+    CHARACTER_SPRITES[`${id}_${part}`] = entry(fill[part]);
   }
+}
+for (const [id, look] of Object.entries(LOOKS)) addRig(id, look.pal, (p) => charSvg(look, p));
+
+// ---- Boss : pantins corps entier sur le même gabarit (pièces dessinées plus grandes pour rester nets) ----
+export const BOSS_PX = 120;
+export const BOSS_PAD = 12; // marge des pièces de boss, sur 100
+const skullFace = (p: Pal) => `<circle cx="52.5" cy="34.5" r="5.2" fill="${p.line}"/><circle cx="61" cy="34.5" r="5.2" fill="${p.line}"/><circle cx="52.5" cy="34.5" r="1.3" fill="${C.red}"/><circle cx="61" cy="34.5" r="1.3" fill="${C.red}"/>` +
+  `<path d="M56.5 39L58.5 42.5H54.5Z" fill="${p.line}"/><path d="M50 46.5H66M53 44.5V48.5M57 44.5V48.5M61 44.5V48.5" stroke="${p.line}" stroke-width="1.4"/>`;
+const BOSS_LOOKS: Record<string, Look> = {
+  // Tatoueur fou : tignasse blanche hérissée, lunettes sur le front, sourire de dingue, dermographe géant à la main.
+  madtattoo: {
+    pal: { shirt: C.red, sleeve: C.skin, collar: 'none', scarf: 'none', legs: C.ink, band: C.ink, hair: C.paper },
+    hat: (p, o) => `<path d="M30 31L21 22L31 19L26 7L39 12L42 0L51 10L60 1L62 12L75 6L70 18L80 20L70 29Q62 20 50 20Q38 21 30 31Z" fill="${p.hair}" ${o}/>` +
+      `<rect x="45" y="18" width="24" height="7.5" rx="3.5" fill="${C.gold}" ${o}/><circle cx="51.5" cy="21.8" r="2.4" fill="${C.navy}"/><circle cx="62.5" cy="21.8" r="2.4" fill="${C.navy}"/>`,
+    face: (p) => `<circle cx="61" cy="34.5" r="4.2" fill="${C.paper}" stroke="${p.line}" stroke-width="1.6"/><circle cx="62" cy="34.5" r="1.8" fill="${p.line}"/><path d="M49 42Q58 52 67 41Q60 46 49 42Z" fill="${p.line}"/><path d="M51.5 43.6H65" stroke="${C.paper}" stroke-width="1.6"/>`,
+    body: (p, o) => `<path d="M41 58H59V77H41Z" fill="${p.line}" ${o}/><path d="M43 58L39 53M57 58L61 53" stroke="${p.line}" stroke-width="2.5"/><path d="M47 62H53L50 72Z" fill="${C.red}"/>`,
+    arms: [`<path d="M31.5 60L34 62.5L31.5 65M30.5 69H34" stroke="${C.navy}" stroke-width="1.6" fill="none"/>`,
+      `<path d="M66 59.5L68.5 62L66 64.5" stroke="${C.navy}" stroke-width="1.6" fill="none"/><path d="M65 76L79 62L85 68L71 82Z" fill="${C.gold}" ${'stroke="#141414" stroke-width="3" stroke-linejoin="round"'}/><path d="M82 65L93 54" stroke="${C.ink}" stroke-width="3" stroke-linecap="round"/><circle cx="75" cy="72" r="3" fill="${C.red}"/>`],
+  },
+  // Calavera : tête de mort en sucre, couronne de roses, longue chevelure, robe rouge pailletée.
+  calavera: {
+    pal: { skin: C.paper, cheek: C.paper, hair: C.ink, shirt: C.red, sleeve: C.red, collar: 'none', scarf: 'none', legs: C.ink, band: C.red, stripe: C.gold, shoe: C.ink },
+    torso: (p, o) => LOOKS.pinup.torso!(p, o),
+    hat: (p, o) => `<path d="M31 60Q23 42 29 25Q35 12 50 12Q66 12 70 24Q72 32 70 38Q66 25 50 23Q38 23 36 35Q36 48 41 60Z" fill="${p.hair}" ${o}/>` +
+      [[36, 17], [50, 11], [64, 17]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="${C.red}" ${o}/><path d="M${x - 2} ${y}Q${x} ${y - 2.5} ${x + 2} ${y}Q${x} ${y + 2} ${x - 0.5} ${y}" stroke="${p.line}" stroke-width="1.3" fill="none"/>`).join('') +
+      `<path d="M42 13L45 10L45 15ZM58 13L55 10L55 15Z" fill="${C.green}"/>`,
+    face: (p) => skullFace(p) + [[52.5, 27.5], [61, 27.5], [47, 34.5], [66.5, 34.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="${C.red}"/>`).join('') + `<circle cx="57" cy="24" r="1.3" fill="${C.gold}"/>`,
+  },
+  // Baron du Bayou : haut-de-forme à tête de mort, visage peint en crâne, queue-de-pie, cravate rouge, canne.
+  baron: {
+    pal: { skin: C.paper, cheek: C.paper, shirt: C.ink, sleeve: C.ink, collar: C.paper, stripe: C.paper, scarf: C.red, legs: C.ink, band: C.ink, shoe: C.ink },
+    hat: (_p, o) => `<path d="M36 21L37 1H63L64 21Z" fill="${C.ink}" ${o}/><path d="M37 15H63V19.5H37Z" fill="${C.red}"/><circle cx="50" cy="8.5" r="3.6" fill="${C.paper}"/><circle cx="48.7" cy="8.2" r="0.9" fill="${C.ink}"/><circle cx="51.3" cy="8.2" r="0.9" fill="${C.ink}"/>` +
+      `<path d="M25 24Q50 16 75 23L75 27Q50 21 25 28Z" fill="${C.ink}" ${o}/>`,
+    face: (p) => skullFace(p) + `<path d="M64 46.5L75 48.5" stroke="${C.skin}" stroke-width="3.2" stroke-linecap="round"/><circle cx="75.5" cy="48.6" r="1.6" fill="${C.red}"/>`,
+    arms: ['', `<path d="M69 76L75 97" stroke="${C.ink}" stroke-width="3.5" stroke-linecap="round"/><circle cx="68.5" cy="78" r="3.2" fill="${C.gold}" stroke="${C.ink}" stroke-width="1.5"/>`],
+  },
+  // Faucheuse : capuche et robe noires, crâne, mains d'os, grande faux.
+  reaper: {
+    pal: { skin: C.paper, cheek: C.paper, shirt: C.ink, sleeve: C.ink, glove: C.paper, collar: 'none', scarf: 'none', legs: C.ink, band: C.ink, shoe: C.ink },
+    torso: (p, o) => `<path d="M34 54Q50 48 66 54Q66 72 70 90Q50 94 30 90Q34 72 34 54Z" fill="${p.shirt}" ${o}/><path d="M38 68Q50 71 62 68" stroke="${C.gold}" stroke-width="2.5" fill="none"/>`,
+    hat: (_p, o) => `<path d="M30 62Q20 30 34 13Q48 3 63 9Q76 17 73 35Q71 47 66 56L62 52Q68 41 66 30Q62 21 51 21Q40 23 38 34Q38 46 44 56Z" fill="${C.ink}" ${o}/>`,
+    face: (p) => skullFace(p),
+    arms: ['', `<path d="M64 94L79 5" stroke="${C.ink}" stroke-width="6" stroke-linecap="round"/><path d="M64 94L79 5" stroke="${C.skin}" stroke-width="2.5" stroke-linecap="round"/>` +
+      `<path d="M79 6Q56 -1 30 16Q55 8 77 15Z" fill="${C.paper}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/>`],
+  },
+};
+for (const [id, look] of Object.entries(BOSS_LOOKS)) addRig(id, look.pal, (p) => charSvg(look, p), BOSS_PX, BOSS_PAD);
+// Kraken : manteau rouge à gros yeux ; ses tentacules sont les « bras » et « jambes » du pantin.
+addRig('kraken', { shirt: C.red, stripe: C.paper, cheek: C.gold }, (p) => {
+  const o = `stroke="${p.line}" stroke-width="${p.lw}" stroke-linejoin="round" stroke-linecap="round"`;
+  const su = (pts: number[][]) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="${p.stripe}"/>`).join('');
+  return {
+    lb: `<path d="M38 64Q30 78 34 88Q37 95 29 96Q25 96 25 92Q31 92 29 87Q25 76 33 63Z" fill="${p.shirt}" ${o}/>` + su([[33, 72], [31, 80], [32, 88]]),
+    lf: `<path d="M62 64Q70 78 66 88Q63 95 71 96Q75 96 75 92Q69 92 71 87Q75 76 67 63Z" fill="${p.shirt}" ${o}/>` + su([[67, 72], [69, 80], [68, 88]]),
+    ab: `<path d="M36 56Q20 52 15 39Q13 30 20 28Q22 32 20 36Q22 46 37 48Z" fill="${p.shirt}" ${o}/>` + su([[22, 44], [18, 36]]),
+    bd: `<path d="M44 62Q40 80 46 92Q48 97 42 97Q38 95 40 91Q36 78 38 62ZM56 62Q60 80 54 92Q52 97 58 97Q62 95 60 91Q64 78 62 62Z" fill="${p.shirt}" ${o}/>` +
+      `<path d="M28 56Q18 22 50 10Q82 22 72 56Q64 68 50 68Q36 68 28 56Z" fill="${p.shirt}" ${o}/>` +
+      `<ellipse cx="41" cy="44" rx="7" ry="8" fill="${p.stripe}" ${o}/><ellipse cx="59" cy="44" rx="7" ry="8" fill="${p.stripe}" ${o}/><path d="M38 45H44M56 45H62" stroke="${p.line}" stroke-width="3.5" stroke-linecap="round"/>` +
+      `<path d="M33 33L45 37M67 33L55 37" stroke="${p.line}" stroke-width="2.5" stroke-linecap="round"/>` +
+      [[40, 20], [50, 17], [60, 20], [34, 28], [66, 28], [45, 26], [55, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="${p.cheek}"/>`).join(''),
+    af: `<path d="M64 56Q80 52 85 39Q87 30 80 28Q78 32 80 36Q78 46 63 48Z" fill="${p.shirt}" ${o}/>` + su([[78, 44], [82, 36]]),
+  };
+}, BOSS_PX, BOSS_PAD);
+// Sprite fixe du boss (Book, silhouette blanche) : le pantin au repos, à la taille de l'ancien dessin.
+const BOSS_SIZE: Record<string, number> = { kraken: 150, madtattoo: 135, calavera: 135, baron: 145, reaper: 135 };
+export const BOSS_SCALE = (id: string) => BOSS_SIZE[id] / (BOSS_PX * (1 + (2 * BOSS_PAD) / 100));
+for (const id of Object.keys(BOSS_SIZE)) {
+  const size = BOSS_SIZE[id];
+  CHARACTER_SPRITES[id] = { w: size, h: size, make: () => { // pièce de BOSS_PX·(1 + 2·pad) ramenée à size
+    const c = new Container();
+    for (const suffix of ['_o', '']) for (const [part] of RIG) c.addChild(CHARACTER_SPRITES[`${id}_${part}${suffix}`].make());
+    c.scale.set(size / (BOSS_PX * (1 + (2 * BOSS_PAD) / 100)));
+    return c;
+  } };
 }
 
 // ---- Effets dessinés en code (zones, auras, gouttes d'encre) ----
 const FX: Record<string, [number, number, Draw]> = {
-  aura: [64, 64, (g) => {
-    g.circle(32, 32, 30).fill({ color: RED, alpha: 0.12 }).stroke({ color: RED, width: 2, alpha: 0.5 });
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      g.poly([32 + Math.cos(a - 0.1) * 28, 32 + Math.sin(a - 0.1) * 28, 32 + Math.cos(a) * 31.5, 32 + Math.sin(a) * 31.5, 32 + Math.cos(a + 0.1) * 28, 32 + Math.sin(a + 0.1) * 28]);
-    }
-    g.fill({ color: GREEN, alpha: 0.8 });
-  }],
   puddle: [64, 64, (g) => {
     g.moveTo(32, 3).bezierCurveTo(52, 2, 62, 18, 60, 32).bezierCurveTo(63, 50, 46, 62, 30, 60).bezierCurveTo(12, 63, 1, 48, 4, 32).bezierCurveTo(2, 14, 14, 4, 32, 3);
     g.fill({ color: INK, alpha: 0.55 });
@@ -153,7 +229,7 @@ const FX: Record<string, [number, number, Draw]> = {
     g.circle(32, 32, 20).stroke({ color: RED, width: 2, alpha: 0.6 });
   }],
   gem_black: [16, 20, (g) => drop(g, INK)],
-  gem_blue: [16, 20, (g) => drop(g, NAVY)],
+  gem_green: [16, 20, (g) => drop(g, GREEN)],
   gem_red: [16, 20, (g) => drop(g, RED)],
 };
 
@@ -164,7 +240,7 @@ function drop(g: Graphics, color: number) {
 }
 
 // Sprites qui clignotent en blanc quand ils sont touchés (spec §11) : <clé>_hit, silhouette blanche de chaque ennemi.
-const WHITE = new ColorMatrixFilter();
+export const WHITE = new ColorMatrixFilter();
 WHITE.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
 const HIT_KEYS = new Set(Object.values(ENEMIES).map((e) => e.sprite));
 
