@@ -1,5 +1,10 @@
 # Avancement — FLASH FURY
 
+## Icône du jeu (2026-12-02) ✅
+- Crâne enflammé sur fond rouge (choix de Seb). Web : `public/favicon.svg` + `favicon-32.png` (repli) + `apple-touch-icon.png`, liés dans `index.html`.
+- Android : icône adaptative (fond `#C8102E` + premier plan dans la zone sûre), anciennes icônes carrée et ronde, toutes densités. Même signature : la mise à jour passe sans désinstaller.
+- Source : SVG généré (crâne et flammes des sprites du jeu) ; PNG rendus une fois et versionnés.
+
 ## Phase 7b — Comptes (2026-12-02) ✅ (côté jeu)
 
 **Fait**
