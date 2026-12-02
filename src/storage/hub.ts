@@ -24,6 +24,11 @@ export async function connectHub(): Promise<void> {
   } catch {
     return; // pas de serveur : mode invité
   }
+  await login();
+}
+
+// Compte et réglages ; rejoué au retour du réseau si le hub ne répondait pas au démarrage.
+export async function login(): Promise<void> {
   try {
     const me = await call('me');
     account.pseudo = String(me.pseudo);
@@ -43,10 +48,14 @@ export async function connectHub(): Promise<void> {
   }
 }
 
-// Réglages modifiés : gardés sur le compte (regroupés, au plus un envoi par seconde et demie).
-let timer = 0;
-export function hubSaveSettings() {
+// Sauvegarde du compte (un seul enregistrement par joueur : on envoie toujours tout, réglages et méta).
+export const hubGet = async (): Promise<unknown> => (await call(`saves/${GAME}`))?.data;
+export const hubPut = (data: unknown) => call(`saves/${GAME}`, 'PUT', { data });
+
+// Fin de run : temps survécu (s), pour le futur classement (spec §13, board solo). Perdu si hors ligne : sans gravité.
+// shortcut: format du corps supposé ({ board, score, duration }), à aligner sur scores/<jeu> du hub si besoin.
+export function hubScore(time: number) {
   if (!account.pseudo) return;
-  clearTimeout(timer);
-  timer = window.setTimeout(() => call(`saves/${GAME}`, 'PUT', { data: { settings } }).catch(() => {}), 1500);
+  const s = Math.floor(time);
+  call(`scores/${GAME}`, 'POST', { board: 'solo', score: s, duration: s }).catch(() => {});
 }

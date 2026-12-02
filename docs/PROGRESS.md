@@ -1,5 +1,20 @@
 # Avancement — FLASH FURY
 
+## Phase 7b — Comptes (2026-12-02) ✅ (côté jeu)
+
+**Fait**
+- **Méta sur le hub** : la sauvegarde du compte (`saves/flashfury`) contient maintenant réglages + méta (avant : réglages seuls).
+- **Fusion** `storage/merge.ts` (fonction pure, 7 tests) : succès, Book, évolutions et boss vus → union ; cumuls et meilleurs temps → max ; doublons et boutique → la plus récente gagne.
+- Synchro : au démarrage (après la connexion), avant chaque envoi (on refusionne, pour ne pas effacer ce qu'un autre appareil a écrit), et au retour du réseau (`online`, avec reconnexion si le hub ne répondait pas au démarrage). Hors ligne : la locale fait foi.
+- Date de sauvegarde toujours croissante (`stamp`) : un appareil à l'horloge en retard ne perd pas ses achats face à un autre.
+- **Fin de run** : `POST scores/flashfury` (`{ board: 'solo', score, duration }` en secondes).
+- **APK** : seules les builds de `main` sont publiées et notifiées. Les APK de PR avaient un numéro plus petit que celle de main qui suivait : installée après, c'était une rétrogradation, qu'Android refuse sans désinstaller.
+
+**Reste / connu**
+- Format du corps de `scores/flashfury` supposé : à vérifier contre le hub (code de NeonRift pas accessible d'ici). Un refus est ignoré sans bruit.
+- Ajout du jeu au hub (`../Hub`) et à la stack `jeux` : hors de ce dépôt, avec le déploiement.
+- Testé avec un faux hub (Playwright) : fusion à la connexion, envoi, score de fin de run. Pas encore contre le vrai hub.
+
 ## Retouches de la planche des items n°2 (2026-12-02) ✅
 - Rose éternelle : rose dorée (`aura_gold`) ; Couronne de crânes : crânes jaunes à flammes rouges, sans couronne (`skullgold`) ; Baiser fatal : empreinte de lèvres (`kiss`).
 - Objet « aimant » : fer à cheval rouge au lieu de la boussole (spec §4 mise à jour).
