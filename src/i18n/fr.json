@@ -136,5 +136,14 @@
   "ps_crit": "Critique",
   "ps_effect": "Durée des effets",
   "ps_growth": "XP",
-  "statsTitle": "Tes stats"
+  "statsTitle": "Tes stats",
+  "chest": "COFFRE !",
+  "chestOk": "Continuer",
+  "e_kraken": "Le Kraken",
+  "e_madtattoo": "Le Tatoueur fou",
+  "e_calavera": "La Calavera",
+  "e_baron": "Le Baron du Bayou",
+  "e_reaper": "La Faucheuse",
+  "victory": "VICTOIRE !",
+  "overReapers": "Faucheuses vaincues"
 }

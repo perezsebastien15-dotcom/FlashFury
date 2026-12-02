@@ -1,7 +1,7 @@
 import { type Application, Container, Graphics, Particle, ParticleContainer, Sprite, type Texture, TilingSprite } from 'pixi.js';
 import GAME from '../data/game.json';
 import WEAPONS from '../data/weapons.json';
-import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, WEAPON_IDS } from '../game/Game';
+import { ENEMY_DEFS, FX_BOLT, FX_BURST, FX_WHIP, type Game, H_THORN, H_WARN, K_AURA, K_BOOMERANG, K_ORBIT, K_ZONE, PICKUP_KINDS, WEAPON_IDS } from '../game/Game';
 import { buildAtlas, paperTile } from './atlas';
 
 // Particules préallouées, une par place du pool : rien n'est créé ni détruit pendant le jeu.
@@ -41,7 +41,11 @@ export class Scene {
   private readonly gems: Layer;
   private readonly enemies: Layer;
   private readonly shots: Layer;
-  private readonly ground: Layer; // Rose, flaques : sous les ennemis
+  private readonly ground: Layer; // Rose, flaques, traînées d'encre : sous les ennemis
+  private readonly rings: Layer; // contour doré des élites
+  private readonly items: Layer; // objets au sol
+  private readonly thorns: Layer; // épines ennemies
+  private readonly pickupTex: Texture[];
   private readonly fx = new Graphics();
   private readonly player: Sprite;
   private readonly hpBar = new Graphics();
@@ -58,10 +62,14 @@ export class Scene {
     this.gems = new Layer(this.tex.gem_black, GAME.gemMax);
     this.enemies = new Layer(this.tex.skull, GAME.enemyMax);
     this.shots = new Layer(this.tex.needle, GAME.projectileMax);
-    this.ground = new Layer(this.tex.needle, GAME.projectileMax);
+    this.ground = new Layer(this.tex.needle, GAME.projectileMax + GAME.hazardMax);
+    this.rings = new Layer(this.tex.elite, GAME.enemyMax);
+    this.items = new Layer(this.tex.chest, GAME.pickupMax);
+    this.thorns = new Layer(this.tex.thorn, GAME.hazardMax);
+    this.pickupTex = PICKUP_KINDS.map((k) => this.tex[k]);
     this.player = new Sprite(this.tex.player);
     this.player.anchor.set(0.5);
-    this.world.addChild(this.ground.pc, this.gems.pc, this.enemies.pc, this.shots.pc, this.fx, this.player, this.hpBar);
+    this.world.addChild(this.ground.pc, this.items.pc, this.gems.pc, this.rings.pc, this.enemies.pc, this.thorns.pc, this.shots.pc, this.fx, this.player, this.hpBar);
     this.enemyTex = ENEMY_DEFS.map((d) => this.tex[d.sprite]);
     this.shotTex = WEAPON_IDS.map((id) => this.tex[WEAPONS[id].sprite] ?? this.tex.needle); // éclair, fouet, marque : pas de projectile
   }
@@ -108,8 +116,29 @@ export class Scene {
       p.x = L(e.px[i], e.x[i]);
       p.y = L(e.py[i], e.y[i]);
       p.texture = this.enemyTex[e.type[i]];
-      p.scaleX = e.x[i] > pl.x ? -1 : 1; // regarde le joueur
+      const s = e.elite[i] ? GAME.elite.scale : 1;
+      p.scaleX = e.x[i] > pl.x ? -s : s; // regarde le joueur
+      p.scaleY = s;
       p.tint = e.mark[i] ? MARKED : e.slow[i] > 0 ? SLOWED : 0xffffff;
+    });
+    this.rings.sync(game.enemies.count, (p, i) => {
+      if (!e.elite[i]) return false;
+      p.x = L(e.px[i], e.x[i]);
+      p.y = L(e.py[i], e.y[i]);
+      p.scaleX = p.scaleY = (2.3 * e.r[i]) / 64;
+    });
+    const it = game.pickups.f;
+    this.items.sync(game.pickups.count, (p, i) => {
+      p.x = it.x[i];
+      p.y = it.y[i];
+      p.texture = this.pickupTex[it.kind[i]];
+    });
+    const hz = game.hazards.f;
+    this.thorns.sync(game.hazards.count, (p, i) => {
+      if (hz.kind[i] !== H_THORN) return false;
+      p.x = L(hz.px[i], hz.x[i]);
+      p.y = L(hz.py[i], hz.y[i]);
+      p.rotation = Math.atan2(hz.vy[i], hz.vx[i]);
     });
     const f = game.projectiles.f;
     const onGround = (i: number) => f.kind[i] === K_AURA || f.kind[i] === K_ZONE;
@@ -118,7 +147,21 @@ export class Scene {
       p.y = L(f.py[i], f.y[i]);
       p.texture = this.shotTex[f.weapon[i]];
     };
-    this.ground.sync(game.projectiles.count, (p, i) => {
+    // Une couche, deux pools : d'abord les zones des armes, puis les traînées d'encre et les avertissements de boss.
+    const np = game.projectiles.count;
+    this.ground.sync(np + game.hazards.count, (p, i) => {
+      if (i >= np) {
+        const h = i - np;
+        if (hz.kind[h] === H_THORN) return false;
+        const warn = hz.kind[h] === H_WARN;
+        p.x = hz.x[h];
+        p.y = hz.y[h];
+        p.texture = warn ? this.tex.warn : this.tex.trail;
+        p.scaleX = p.scaleY = (2 * hz.radius[h]) / 64;
+        // Avertissement : de plus en plus net à l'approche du coup, et il clignote.
+        p.alpha = warn ? (0.35 + 0.65 * (1 - hz.life[h] / hz.max[h])) * (Math.floor(hz.life[h] * 8) % 2 ? 0.7 : 1) : Math.min(1, hz.life[h]);
+        return;
+      }
       if (!onGround(i)) return false;
       place(p, i);
       p.scaleX = p.scaleY = (2 * f.radius[i]) / p.texture.width; // la texture couvre la zone de dégâts
@@ -140,7 +183,7 @@ export class Scene {
     const bw = 40;
     this.hpBar.clear();
     this.hpBar.rect(px - bw / 2, py + 26, bw, 6).fill(0x141414);
-    this.hpBar.rect(px - bw / 2 + 1, py + 27, (bw - 2) * Math.max(0, pl.hp / pl.maxHp), 4).fill(0xc8102e);
+    this.hpBar.rect(px - bw / 2 + 1, py + 27, (bw - 2) * Math.min(1, Math.max(0, pl.hp / pl.maxHp)), 4).fill(0xc8102e);
   }
 
   // Éclairs du Serpent, coups de Chaîne, explosions de la Poupée : quelques traits redessinés à chaque frame.

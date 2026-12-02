@@ -1,0 +1,24 @@
+{
+  "segments": [
+    { "at": 0, "enemies": ["skull"], "rate": 1.5, "max": 30 },
+    { "at": 0.1, "enemies": ["skull", "bat"], "rate": 3, "max": 80 },
+    { "at": 0.25, "enemies": ["skull", "bat", "snake", "panther", "rose"], "rate": 5, "max": 150 },
+    { "at": 0.5, "enemies": ["skull", "bat", "snake", "panther", "rose", "demon", "dagger"], "rate": 7, "max": 250 },
+    { "at": 0.75, "enemies": ["skull", "bat", "snake", "panther", "rose", "demon", "dagger", "jelly"], "rate": 10, "max": 400 }
+  ],
+  "events": [
+    { "at": 0.15, "type": "swarm", "enemy": "bat", "count": 40 },
+    { "at": 0.3, "type": "encircle", "enemy": "skull", "count": 60 },
+    { "at": 0.4, "type": "rush", "enemy": "dagger", "count": 25 },
+    { "at": 0.6, "type": "encircle", "enemy": "snake", "count": 50 },
+    { "at": 0.7, "type": "rush", "enemy": "dagger", "count": 40 },
+    { "at": 0.8, "type": "swarm", "enemy": "bat", "count": 200 },
+    { "at": 0.9, "type": "swarm", "enemy": "bat", "count": 200 }
+  ],
+  "elites": { "from": 0.5, "every": 0.075, "enemies": ["snake", "panther", "demon"] },
+  "bosses": [
+    { "at": 0.5, "enemy": "kraken", "hp": 1 },
+    { "at": 0.75, "enemy": "kraken", "hp": 2 }
+  ],
+  "props": { "every": 0.025, "max": 3, "enemy": "brazier" }
+}

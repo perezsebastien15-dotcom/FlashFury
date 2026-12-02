@@ -1,5 +1,56 @@
 # Avancement — FLASH FURY
 
+## Phase 5 — Boss et Faucheuse (2026-12-02) ✅
+
+**Fait**
+- Les 4 boss de la spec §8 (`data/enemies.json`, déplacement `boss`), chacun avec 2 attaques jouées tour à tour, **toujours annoncées** par une zone rouge qui clignote 1 s avant le coup :
+  - Le Kraken (Port) : tentacules qui frappent 3 zones autour du joueur, puis 6.
+  - Le Tatoueur fou (Salon) : éventail de 9 aiguilles, puis invoque 6 poignards ailés.
+  - La Calavera (Cimetière) : se téléporte sur une zone signalée et y frappe, laisse une tombe qui crache des crânes ; éventail d'épines en cercle.
+  - Le Baron du Bayou (Bayou) : pluie de 8 poupées qui laissent des zones ralentissantes, puis une grande zone de malédiction.
+- Attaques décrites dans les données (frappe, éventail, invocation, téléportation) : ajouter ou régler un boss ne touche pas au code.
+- Boss dans `data/waves/port.json` (`bosses`) : Kraken à 50 % du chrono, version renforcée (×2 PV) à 75 %. Les trois autres sont prêts pour leurs maps (phase 7).
+- Un boss ne recule pas, n'est pas bousculé par la foule, résiste au Flash et lâche un coffre.
+- Barre de PV du boss en haut, dans une banderole à son nom.
+- **Fin du chrono** (durée lue dans `maps.json`) : victoire, le terrain se vide et la Faucheuse arrive (tue en un coup). Défi caché : elle a 655 350 PV ; tuée, une nouvelle plus forte revient chaque minute (`game.json` → `reaper`). L'écran de fin dit « VICTOIRE ! » et compte les Faucheuses vaincues.
+- Tests : directeur (boss à son heure), chaque boss (avertissement puis dégâts, éventail, invocation, téléportation + tombe, zones du Baron), boss insensible au recul et au Flash, coffre, passage renforcé, victoire et Faucheuses successives. 52 tests.
+
+**Perf mesurée** (Chrome sur PC, dev) : 166 fps (écran haute fréquence) à 16:00 avec 418 ennemis et les deux Kraken.
+
+**Reste / connu**
+- Pas de hit-stop ni de screen shake sur les boss (juice, phase 8). Sprites provisoires (phase 8).
+- Le coffre de boss ne donne pas encore d'évolution en priorité (phase 6).
+- Stats des boss à équilibrer (phase 10).
+
+**Tester** : en dev, `ff.boss('kraken')` (ou `madtattoo`, `calavera`, `baron`, `reaper`) fait venir un boss ; `ff.game.time = ff.game.duration - 5` pour voir la fin du chrono.
+
+## Phase 4 — Ennemis et vagues (2026-11-30) ✅
+
+**Fait**
+- Bestiaire complet de la spec §8 (`data/enemies.json`), chaque ennemi avec son déplacement :
+  - Crâne volant et Démon cornu : poursuite (le Démon est lent et très résistant).
+  - Chauve-souris et Serpent : zigzag (rapide pour l'une, lent et résistant pour l'autre).
+  - Rose carnivore : immobile, tire des épines.
+  - Panthère noire : approche lente puis bond.
+  - Poignard ailé : charge en ligne droite sans virer.
+  - Méduse tatouée : laisse une traînée d'encre qui ralentit le joueur.
+- **WaveDirector** piloté par `data/waves/port.json` (`game/systems/WaveDirector.ts`, pur et testé) : segments en % de la durée (ennemis, rythme et plafond interpolés), courbe de la spec (30 → 80 → 150 → 250 → 400 ennemis).
+- Événements de vague : Encerclement (anneau qui se resserre), Ruée (colonne qui traverse l'écran), Essaim (jusqu'à 200 chauves-souris).
+- Élites toutes les 90 s à partir de 10:00 : 2× taille, 10× PV, contour doré, insensibles au recul, lâchent un **coffre**.
+- Coffre : 1, 3 ou 5 niveaux (70 / 25 / 5 %) tirés parmi les armes et passifs possédés, écran où les gains tombent un par un.
+- Objets au sol : braseros cassables (un toutes les 30 s, 3 au plus) qui lâchent Poulet rôti (+30 PV), Doublon (+10 or), Boussole de marin (attire toute l'XP) ou Flash (tue tout l'écran). Or affiché dans le HUD.
+- Atlas rangé en lignes de 1000 px (une seule texture qui reste sous la taille max des GPU mobiles).
+- Tests : directeur de vagues (interpolation, plafond, événements, élites, décors), vagues du Port cohérentes, Rose, Méduse, Panthère, élite et coffre, brasero, Flash. 45 tests.
+
+**Perf mesurée** (Chrome sur PC, dev) : 56 fps à 16:00 avec ~230 ennemis, épines et traînées.
+
+**Reste / connu**
+- Pas de boss ni de Faucheuse à 20:00 (phase 5) : le run continue après le chrono.
+- La roulette d'aiguilles du coffre et les évolutions (phase 6 ; le coffre de boss donnera l'évolution en priorité).
+- Sprites provisoires dessinés en code (phase 8).
+
+**Tester** : `npm run dev` et jouer. Pour sauter dans le temps en dev : `ff.game.time = 0.8 * ff.game.duration` dans la console (déclenche d'un coup les événements passés). `ff.game.usePickup('chest')` ouvre un coffre.
+
 ## Phase 3 — Contenu armes (2026-11-30) ✅
 
 **Fait**

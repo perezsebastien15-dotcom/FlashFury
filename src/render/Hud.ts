@@ -1,6 +1,6 @@
 import { type Application, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import GAME from '../data/game.json';
-import type { Game } from '../game/Game';
+import { ENEMY_IDS, type Game } from '../game/Game';
 import WEAPONS from '../data/weapons.json';
 import { t, type TextKey } from '../i18n';
 import type { TouchControls } from '../input/TouchControls';
@@ -19,6 +19,9 @@ export class Hud {
   private readonly clock = new Text({ text: '', style: style(40) });
   private readonly kills = new Text({ text: '', style: style(22) });
   private readonly debug = new Text({ text: '', style: style(16, 0x1f4e79) });
+  // Boss : banderole en haut avec son nom et sa barre de PV (spec §8).
+  private readonly bossBar = new Graphics();
+  private readonly bossName = new Text({ text: '', style: style(18, 0xf2e6cc) });
   // Inventaire 6 armes + 6 passifs (spec §11) : cases préallouées, redessinées quand il change.
   private readonly inv = new Container();
   private readonly invBox = new Graphics();
@@ -29,6 +32,7 @@ export class Hud {
   constructor(private readonly app: Application, private readonly tex: Record<string, Texture>) {
     this.clock.anchor.set(0.5, 0);
     this.kills.anchor.set(1, 0);
+    this.bossName.anchor.set(0.5);
     this.inv.addChild(this.invBox);
     for (let i = 0; i < GAME.levelUp.weaponSlots + GAME.levelUp.passiveSlots; i++) {
       const icon = new Sprite();
@@ -39,7 +43,7 @@ export class Hud {
       this.labels.push(label);
       this.inv.addChild(icon, label);
     }
-    this.root.addChild(this.bars, this.level, this.clock, this.kills, this.inv, this.debug, this.stick);
+    this.root.addChild(this.bars, this.level, this.clock, this.kills, this.bossBar, this.bossName, this.inv, this.debug, this.stick);
     app.stage.addChild(this.root);
   }
 
@@ -53,8 +57,9 @@ export class Hud {
     const s = Math.floor(game.time);
     set(this.clock, `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     this.clock.position.set(w / 2, 20);
-    set(this.kills, `☠ ${game.kills}`);
+    set(this.kills, `☠ ${game.kills}   ● ${game.gold}`);
     this.kills.position.set(w - 70, 22); // laisse la place au bouton pause
+    this.drawBoss(game, w);
     this.inv.position.set(12, 52);
     if (game.inventoryVersion !== this.invVersion) this.drawInventory(game);
     this.debug.visible = debug !== null;
@@ -79,6 +84,24 @@ export class Hud {
     }
     this.stick.circle(ox, oy, r).fill({ color: INK, alpha: 0.08 }).stroke({ color: INK, width: 3, alpha: 0.5 });
     this.stick.circle(ox + dx, oy + dy, r * 0.42).fill({ color: 0xc8102e, alpha: 0.6 }).stroke({ color: INK, width: 3, alpha: 0.7 });
+  }
+
+  private drawBoss(game: Game, w: number) {
+    const i = game.bossIndex();
+    const b = this.bossBar;
+    b.clear();
+    this.bossName.visible = i >= 0;
+    if (i < 0) return;
+    const e = game.enemies.f;
+    const bw = Math.min(520, w * 0.5);
+    const [x, y] = [(w - bw) / 2, 66];
+    // Banderole rouge à bouts fourchus, barre de PV dessous.
+    b.poly([x - 22, y, x, y, x, y + 26, x - 22, y + 26, x - 12, y + 13]).poly([x + bw + 22, y, x + bw, y, x + bw, y + 26, x + bw + 22, y + 26, x + bw + 12, y + 13]).fill(0x9a0c23).stroke({ color: INK, width: 3 });
+    b.rect(x, y, bw, 26).fill(0xc8102e).stroke({ color: INK, width: 3 });
+    b.rect(x, y + 30, bw, 12).fill(0xf2e6cc).stroke({ color: INK, width: 3 });
+    b.rect(x + 2, y + 32, (bw - 4) * Math.max(0, e.hp[i] / e.hpMax[i]), 8).fill(0xc8102e);
+    set(this.bossName, t(`e_${ENEMY_IDS[e.type[i]]}` as TextKey));
+    this.bossName.position.set(w / 2, y + 13);
   }
 
   // Arme : son sprite et son niveau ; passif : ses initiales (pas encore d'icône) et son niveau.

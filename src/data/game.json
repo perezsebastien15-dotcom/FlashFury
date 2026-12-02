@@ -62,5 +62,58 @@
     "reach": 140,
     "jumps": 0,
     "height": 30
-  }
+  },
+  "elite": {
+    "scale": 2,
+    "hp": 10,
+    "xp": 10
+  },
+  "playerSlow": 0.55,
+  "hazardMax": 300,
+  "pickupMax": 64,
+  "eventRadius": 0.85,
+  "chest": {
+    "rolls": [
+      {
+        "count": 1,
+        "weight": 70
+      },
+      {
+        "count": 3,
+        "weight": 25
+      },
+      {
+        "count": 5,
+        "weight": 5
+      }
+    ]
+  },
+  "pickups": {
+    "chicken": {
+      "heal": 30
+    },
+    "coin": {
+      "gold": 10
+    },
+    "drops": [
+      {
+        "kind": "chicken",
+        "weight": 35
+      },
+      {
+        "kind": "coin",
+        "weight": 40
+      },
+      {
+        "kind": "magnet",
+        "weight": 15
+      },
+      {
+        "kind": "bomb",
+        "weight": 10
+      }
+    ]
+  },
+  "thornRadius": 6,
+  "reaper": { "enemy": "reaper", "every": 60, "hpGrowth": 1 }
 }

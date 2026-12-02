@@ -1,6 +1,6 @@
 {
   "port": {
     "duration": 1200,
-    "spawn": { "enemies": ["skull"], "rateStart": 1, "rateEnd": 10, "maxStart": 30, "maxEnd": 400 }
+    "waves": "port"
   }
 }

@@ -3,3 +3,5 @@ dist
 android
 *.md
 .github
+*.mp4
+tests
