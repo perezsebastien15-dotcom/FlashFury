@@ -25,7 +25,7 @@
     "levels": [{}, { "amount": 2 }, { "damage": 8 }, { "cooldown": 0.55 }, { "amount": 3 }, { "pierce": 1 }, { "damage": 11 }, { "amount": 4 }]
   },
   "serpent": {
-    "kind": "chain", "sprite": "serpent",
+    "kind": "chain", "sprite": "bolt",
     "base": { "damage": 12, "cooldown": 2.0, "amount": 1, "jumps": 3, "range": 260, "reach": 140, "hitCd": 0 },
     "levels": [{}, { "jumps": 4 }, { "damage": 16 }, { "amount": 2 }, { "jumps": 6 }, { "cooldown": 1.6 }, { "damage": 22 }, { "amount": 3 }]
   },
