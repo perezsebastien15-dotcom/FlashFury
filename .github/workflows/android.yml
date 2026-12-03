@@ -14,6 +14,9 @@ jobs:
       contents: write # pré-release de l'APK
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Sur jo, le runner joint Forgejo en interne (JO_INTERNE posé par le runner) : l'URL publique est filtrée par IP.
+          github-server-url: ${{ env.JO_INTERNE || github.server_url }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,6 +26,9 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      # L'image de build de jo n'a pas de SDK Android (celle de GitHub, si).
+      - uses: android-actions/setup-android@v3
+        if: github.server_url != 'https://github.com'
       - run: npm ci
       - run: npm run lint
       - run: npm test
@@ -36,7 +42,9 @@ jobs:
       - run: |
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep SHA-256
+      # Artefact et pré-release : GitHub seulement (sur jo, le build ne sert qu'à vérifier que ça compile).
       - uses: actions/upload-artifact@v4
+        if: github.server_url == 'https://github.com'
         with:
           name: flashfury-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
@@ -46,7 +54,7 @@ jobs:
       # Pas pour les PR : leur numéro de build est plus petit que celui de main qui suit, et l'installer par-dessus
       # serait une rétrogradation qu'Android refuse sans désinstaller. L'APK d'une PR reste en artefact Actions.
       - name: Publier l'APK et notifier
-        if: github.event_name != 'pull_request'
+        if: github.server_url == 'https://github.com' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
