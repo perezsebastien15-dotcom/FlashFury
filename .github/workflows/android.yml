@@ -36,7 +36,7 @@ jobs:
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
           mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run lint
@@ -71,7 +71,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           TAG=apk-main
-          NAME="flashfury-${TAG#apk-}-${{ github.run_number }}.apk"
+          NAME="flashfury.apk" # nom fixe : le lien de téléchargement ne change jamais (le n° de build est dans les notes)
           cp android/app/build/outputs/apk/debug/app-debug.apk "$NAME"
           gh release delete "$TAG" --cleanup-tag -y 2>/dev/null || true
           gh release create "$TAG" "$NAME" --target "$SHA" --prerelease --title "APK ${TAG#apk-}" --notes "APK debug, build ${{ github.run_number }}"
