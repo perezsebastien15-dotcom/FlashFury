@@ -27,8 +27,17 @@ jobs:
           java-version: 21
           cache: gradle
       # L'image de build de jo n'a pas de SDK Android (celle de GitHub, si).
-      - uses: android-actions/setup-android@v3
+      # En script : le miroir d'actions de jo n'a pas android-actions/setup-android. Gradle télécharge ensuite le reste.
+      - name: SDK Android (jo)
         if: github.server_url != 'https://github.com'
+        run: |
+          ANDROID_HOME="$HOME/android-sdk"
+          curl -fsSLo /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run lint
       - run: npm test
