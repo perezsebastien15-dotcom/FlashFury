@@ -5,7 +5,7 @@ import { emptyMeta, runStats } from '../src/game/meta';
 
 // Passe d'équilibrage (phase 10) : un bot fuit les ennemis, ramasse l'encre et les coffres, choisit ses upgrades, et
 // on regarde combien de temps il tient. Long (run complet de 20 min simulé) : lancé à la main seulement.
-//   BALANCE=1 npx vitest run tests/balance.test.ts
+//   BALANCE=1 npx vitest run tests/balance.test.ts   (IMMORTEL=1 : le bot ne meurt pas, on chronomètre les boss)
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -66,9 +66,15 @@ function run(map: MapId, char: CharacterId, seed: number) {
   const input = { moveX: 0, moveY: 0 };
   let next = 60;
   const log: string[] = [];
+  const fights: string[] = []; // durée de chaque combat de boss (IMMORTEL=1 : mesure les PV des boss sans mourir avant)
+  let since = -1;
   while (!g.over && g.time < g.duration + 30) {
     steer(g, input);
+    if (import.meta.env.IMMORTEL) g.player.hp = g.player.maxHp;
     g.update(input);
+    const boss = g.time < g.duration && g.bossIndex() >= 0;
+    if (boss && since < 0) since = g.time;
+    else if (!boss && since >= 0) [fights[fights.length], since] = [`${Math.round(g.time - since)} s`, -1];
     if (import.meta.env.TRACE === '2' && g.time > Number(import.meta.env.FROM ?? 300) && Math.floor(g.time * 60) % 60 === 0) {
       const e = g.enemies.f;
       const near: string[] = [];
@@ -84,7 +90,8 @@ function run(map: MapId, char: CharacterId, seed: number) {
   }
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   if (log.length) console.log(log.join('\n'));
-  return `${map.padEnd(10)} ${char.padEnd(11)} tenu ${mm(g.time)}  niv ${g.level}  kills ${g.kills}  boss ${g.record().bosses.join(',') || '-'}  ${g.victory ? 'VICTOIRE' : ''}`;
+  if (since >= 0) fights.push(`pas tué (${Math.round(Math.min(g.time, g.duration) - since)} s)`);
+  return `${map.padEnd(10)} ${char.padEnd(11)} tenu ${mm(g.time)}  niv ${g.level}  kills ${g.kills}  boss ${fights.join(' / ') || '-'}  ${g.victory ? 'VICTOIRE' : ''}`;
 }
 
 describe.skipIf(!import.meta.env.BALANCE)('équilibrage', () => {

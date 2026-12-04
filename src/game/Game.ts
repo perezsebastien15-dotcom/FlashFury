@@ -983,7 +983,7 @@ export class Game {
         if (def.xp) this.dropGem(e.x[i], e.y[i], def.xp * (e.elite[i] ? GAME.elite.xp : 1));
         if (e.type[i] === REAPER) this.reaperKills++;
         if (isBoss(e.type[i]) && !this.bossesKilled.includes(ENEMY_IDS[e.type[i]])) this.bossesKilled.push(ENEMY_IDS[e.type[i]]);
-        else if (e.elite[i] || isBoss(e.type[i])) this.dropPickup(P_CHEST, e.x[i], e.y[i]);
+        if (e.elite[i] || isBoss(e.type[i])) this.dropPickup(P_CHEST, e.x[i], e.y[i]);
       }
       this.removeEnemy(i);
     }

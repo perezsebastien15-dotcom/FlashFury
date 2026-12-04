@@ -224,6 +224,7 @@ describe('boss et Faucheuse (spec §4, §8)', () => {
     expect(g.enemies.count).toBe(1);
     g.enemies.f.dead[0] = 1;
     steps(g, STEP);
+    expect(g.pickups.count).toBe(1); // kind[0] vaut « coffre » même sur un pool vide : compter d'abord
     expect(PICKUP_KINDS[g.pickups.f.kind[0]]).toBe('chest');
   });
   it('le 2e passage du Kraken est renforcé (×2 PV)', () => {

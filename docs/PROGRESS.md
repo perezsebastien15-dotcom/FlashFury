@@ -1,5 +1,12 @@
 # Avancement — FLASH FURY
 
+## Équilibrage des boss (2026-12-04) ✅
+- Retour de partie : après ~35 parties et des achats en boutique, impossible d'entamer le Kraken. Le bot de la phase 10 mourait avant 10:00 : les PV des boss n'avaient jamais été mesurés.
+- Mesure : `BALANCE=1 IMMORTEL=1 npx vitest run tests/balance.test.ts` (le bot ne meurt pas, durée de chaque combat de boss). Même immortel, il lui fallait ~3 min 30 pour le Kraken, jusqu'à 9 min pour la Calavera ; la boutique entièrement achetée ne gagnait que 30 s à 1 min (dégâts plafonnés à +25 %).
+- PV : Kraken 6000 → **2000**, Calavera 5500 → **2200**, Baron 6500 → **4500**, Tatoueur fou inchangé (5000, ~80 s). Premier combat du bot immortel : ~1 à 1 min 30 partout. Second passage toujours ×2.
+- **Bug corrigé** : le premier boss tué d'une partie ne lâchait pas de coffre (donc pas d'évolution). Le test passait à tort : sur un pool vide, `kind[0]` vaut 0 = « coffre ».
+- Reste : chiffres d'un bot qui fuit, à confirmer en jouant.
+
 ## Icône du jeu (2026-12-02) ✅
 - Crâne enflammé sur fond rouge (choix de Seb). Web : `public/favicon.svg` + `favicon-32.png` (repli) + `apple-touch-icon.png`, liés dans `index.html`.
 - Android : icône adaptative (fond `#C8102E` + premier plan dans la zone sûre), anciennes icônes carrée et ronde, toutes densités. Même signature : la mise à jour passe sans désinstaller.
